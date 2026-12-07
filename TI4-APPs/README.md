@@ -10,11 +10,13 @@ Niezależny prototyp multiplayer bazujący na poprzednim demonstratorze HTML. Ni
 - Każdy gracz widzi tylko swoje **3 wylosowane rasy**, wybiera jedną; rasy nie powtarzają się między przydziałami.
 - Organizator uruchamia budowanie galaktyki, gdy wszyscy wybrali rasy.
 - Pełna mapa dla 4 osób: Mecatol Rex + 4 układy macierzyste + 32 heksy, bez korytarzy nadprzestrzennych.
-- Każdy gracz otrzymuje 5 niebieskich i 3 czerwone przykładowe heksy; może układać je tylko w swojej turze (kolejność węża).
+- Każdy gracz otrzymuje 5 niebieskich i 3 czerwone rzeczywiste kafelki układów z podstawki i Proroctwa królów; może układać je tylko w swojej turze (kolejność węża).
 - Synchronizacja widoku przez polling co około 2 sekundy, niezależnie od przeglądarki.
 - Zapis do SQLite, eksport JSON, reset i zwolnienie miejsca przez organizatora.
 
-**Ograniczenia demonstratora:** katalog heksów nadal jest przykładowy i nie odwzorowuje pełnego zestawu rzeczywistych kafelków TI4/Proroctwo królów. Nie ma logowania kontem, historii cofania ruchów, filtra legalności sąsiadujących anomalii ani niezależnej weryfikacji tożsamości poza tokenem rezerwacji miejsca. Kto pierwszy zajmie *wolne miejsce*, ten otrzymuje prawo do tego miejsca, ale nie zyskuje prawa do wyboru ras pozostałych graczy. Połączenie HTTP poza localhost nie jest szyfrowane.
+**Katalog heksów:** 54 rzeczywiste kafelki do losowania (36 niebieskich, 18 czerwonych), zgodnie z numeracją podstawki 19-50 i Proroctwa królów 59-80. Widok oraz eksport JSON zawierają nazwy i liczbę planet, zasoby, wpływy, specjalizacje technologiczne (biotyka / cybernetyka / napędy / wojna), cechy (kulturowa / przemysłowa / niegościnna), legendarność, tunele czasoprzestrzenne i anomalie. Węzeł tuneli, kafelki korytarzy i układy macierzyste nie są losowane do galaktyki.
+
+**Ograniczenia demonstratora:** Nie ma logowania kontem, historii cofania ruchów, filtra legalności sąsiadujących anomalii ani niezależnej weryfikacji tożsamości poza tokenem rezerwacji miejsca. Kto pierwszy zajmie *wolne miejsce*, ten otrzymuje prawo do tego miejsca, ale nie zyskuje prawa do wyboru ras pozostałych graczy. Połączenie HTTP poza localhost nie jest szyfrowane.
 
 ## Szybki start - Docker
 
@@ -103,6 +105,13 @@ Aplikacja może działać na darmowym Render Web Service z runtime Docker:
 
 **Ograniczenia darmowego hostingu:** Nie ma trwałego dysku. Pokoje i wybory mogą zostać utracone po wdrożeniu nowej wersji, restarcie/ponownym uruchomieniu kontenera. Ten wariant służy wyłącznie do demonstracji, nie do przygotowania właściwej rozgrywki na konkretny termin. Eksportuj wynik po zakończeniu draftu, zanim zamkniesz stronę.
 
-**Uwaga dotycząca zasad gry:** Ten prototyp nie zawiera kompletnego katalogu oficjalnych kafelków z gry podstawowej i Proroctwa królów. Kafelki są przykładowe, a ich numery i nazwy nie powinny służyć do przygotowania fizycznej rozgrywki. Interfejs testuje tylko wybór ras, rezerwacje miejsc i mechanikę mapy bez korytarzy.
+**Uwaga dotycząca zasad gry:** Prototyp zawiera katalog numerów i parametrów rzeczywistych kafelków 19-50 i 59-80. Katalog dotyczy stanu początkowego - nie uwzględnia modyfikatorów kart dołączanych podczas rozgrywki. Grafiki kart i planszy nie są kopiowane. Wartości należy zweryfikować z elementami fizycznej gry przed rozpoczęciem właściwej rozgrywki.
 
 Aplikacja nie zawiera PDF-ów z instrukcjami i nie publikuje żadnych materiałów z repozytorium poza kodem w `TI4-APPs`.
+
+## Katalog mapy (wersja od 2026-12-07)
+
+- `data/tiles_catalog.tsv` - numer kafelka, kolor, planety, zasoby, wpływy, specjalizacje technologiczne, cechy, legendarność, tunele i anomalie.
+- `GET /api/tiles` - pełny katalog kafelków, w tym zawartość obu wydań, możliwy do przeszukiwania programistycznie.
+- W graficznym edytorze każdy heks pokazuje sumy Z/W; kliknięcie gotowego heksu wyświetla wszystkie planety i ich szczegółowe wartości.
+- Źródła reguł: instrukcje PDF przechowywane w repozytorium `boardgames`. Dane liczbowe kafelków dodatkowo zestawiono z publicznym katalogiem `TI4 Lab` (`src/data/rawSystemData.ts`), z wykorzystaniem wyłącznie faktów o nazwach/liczbach, bez kopiowania kodu ani grafik. Nazwy legendarnych planet i zdolności dostosowano do polskiej instrukcji `TI10_Rulebook_v3_POL_3(2).pdf`.

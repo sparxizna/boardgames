@@ -31,18 +31,98 @@ FACTIONS = [
     "Geno-czarownicy Mahactów", "Koteria Vuil’raith", "Tytani Ul", "Nomadzi",
     "Konklawa Argentów", "Sojusz Naaz-Rokha", "Empirianie",
 ]
-# Illustration-only tile labels, preserved from the previous demo. Not a game tile database.
-BLUE_TILES = [
-    (19, "Wellon"), (20, "Vefut II"), (21, "Thibah"), (22, "Tar’Mann"),
-    (23, "Saudor"), (24, "Mehar Xull"), (25, "Quann"), (26, "Lodor"),
-    (27, "New Albion"), (28, "Zohbat"), (29, "Mellon"), (30, "Starpoint"),
-    (31, "Centauri"), (32, "Lazar"), (33, "Mecatol szlak"), (34, "Arinam"),
-    (35, "Bereġ"), (36, "Abyz"), (37, "Fria"), (38, "Torkan"),
-]
-RED_TILES = [
-    (39, "Pole asteroid"), (40, "Supernowa"), (41, "Mgławica"),
-    (42, "Szczelina graw."), *[(i, "Pusty układ") for i in range(43, 51)],
-]
+# Wartości kafelków: podstawka + Proroctwo królów, bez innych dodatków.
+# Metadane zawierają nazwy, zasoby, wpływy, specjalizacje technologiczne,
+# cechy, legendarność, tunele i anomalie. Źródło: dołączony katalog TSV.
+TECH_SPECIALTIES = {
+    "BIOTIC": "biotyka",
+    "CYBERNETIC": "cybernetyka",
+    "PROPULSION": "napędy",
+    "WARFARE": "wojna",
+}
+PLANET_TRAITS = {
+    "CULTURAL": "kulturowa",
+    "INDUSTRIAL": "przemysłowa",
+    "HAZARDOUS": "niegościnna",
+}
+WORMHOLES = {"ALPHA": "alfa", "BETA": "beta", "GAMMA": "gamma"}
+ANOMALIES = {
+    "GRAVITY_RIFT": "Szczelina grawitacyjna",
+    "NEBULA": "Mgławica",
+    "SUPERNOVA": "Supernowa",
+    "ASTEROID_FIELD": "Pole asteroid",
+}
+
+
+def load_tiles_catalog() -> list[dict[str, Any]]:
+    source = BASE_DIR / "data" / "tiles_catalog.tsv"
+    result: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        columns = line.split("|")
+        if len(columns) != 5:
+            raise ValueError(f"Nieprawidłowy katalog (wiersz {number})")
+        tile_id_str, color, planet_string, wormhole_string, anomaly_string = columns
+        tile_id = int(tile_id_str)
+        if tile_id in seen or color not in ("B", "R"):
+            raise ValueError(f"Nieprawidłowy numer/kolor heksu: {tile_id}")
+        seen.add(tile_id)
+        planets = []
+        for planet_string_item in planet_string.split(";") if planet_string else []:
+            details = planet_string_item.split("~")
+            if len(details) != 6:
+                raise ValueError(f"Nieprawidłowe dane planety: {planet_string_item}")
+            planet_name, resources, influence, tech, trait, legendary = details
+            specialties = [TECH_SPECIALTIES[x] for x in tech.split(",") if x]
+            planets.append({
+                "name": planet_name,
+                "resources": int(resources),
+                "influence": int(influence),
+                "specialties": specialties,
+                "trait": PLANET_TRAITS.get(trait, ""),
+                "legendary": legendary == "L",
+            "legendary_ability": (
+                "Atramentowi" if planet_name == "Primor" else
+                "Imperialny magazyn broni" if planet_name == "Kres Nadziei" else ""
+            ),
+            })
+        wormholes = [WORMHOLES[x] for x in wormhole_string.split(",") if x]
+        anomalies = [ANOMALIES[x] for x in anomaly_string.split(",") if x]
+        title = " / ".join(p["name"] for p in planets)
+        if not title:
+            title = " + ".join(anomalies) if anomalies else (
+                "Pusty układ z tunelem" if wormholes else "Pusty układ"
+            )
+        result.append({
+            "id": tile_id,
+            "type": "blue" if color == "B" else "red",
+            "name": title,
+            "set": "podstawka" if tile_id <= 50 else "Proroctwo królów",
+            "planets": planets,
+            "resources": sum(p["resources"] for p in planets),
+            "influence": sum(p["influence"] for p in planets),
+            "wormholes": wormholes,
+            "anomalies": anomalies,
+            "legendary": any(p["legendary"] for p in planets),
+        })
+    if len(result) != 54 or sum(t["type"] == "blue" for t in result) != 36:
+        raise ValueError("Niekompletny katalog kafelków TI4/PoK")
+    return result
+
+
+TILE_CATALOG = load_tiles_catalog()
+TILES_BY_ID = {tile["id"]: tile for tile in TILE_CATALOG}
+BLUE_TILES = [tile for tile in TILE_CATALOG if tile["type"] == "blue"]
+RED_TILES = [tile for tile in TILE_CATALOG if tile["type"] == "red"]
+
+
+def official_tile(tile: dict[str, Any]) -> dict[str, Any]:
+    """Uporządkuj także dane ewentualnych starych pokoi utworzonych w demonstratorze."""
+    return TILES_BY_ID.get(tile.get("id"), tile)
+
+
 HOME_INDICES = [19, 24, 28, 33]
 
 
@@ -81,8 +161,8 @@ def shuffled(seq: list[Any]) -> list[Any]:
 
 def generate_state(old_seats: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     factions = shuffled(FACTIONS)
-    blue = shuffled([{"id": n, "name": name, "type": "blue"} for n, name in BLUE_TILES])
-    red = shuffled([{"id": n, "name": name, "type": "red"} for n, name in RED_TILES])
+    blue = shuffled(BLUE_TILES)
+    red = shuffled(RED_TILES)
     hands = []
     for _ in range(4):
         hands.append(blue[:5] + red[:3])
@@ -200,7 +280,13 @@ class SeatIn(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "tiles": len(TILE_CATALOG), "catalog": "base+pok"}
+
+
+@app.get("/api/tiles")
+def tiles_catalog():
+    """Publiczny katalog faktycznych heksów z podstawki i Proroctwa królów."""
+    return TILE_CATALOG
 
 
 @app.post("/api/rooms", status_code=201)
@@ -246,10 +332,10 @@ def room_state(
             {"name": s["name"], "claimed": bool(s["secret_hash"]), "choice": s["choice"]}
             for s in state["seats"]
         ],
-        "placed": state["placed"],
+        "placed": {k: official_tile(v) for k, v in state["placed"].items()},
         "my_seat": me,
         "my_options": state["faction_options"][me] if me is not None else None,
-        "my_hand": state["hands"][me] if me is not None else None,
+        "my_hand": [official_tile(t) for t in state["hands"][me]] if me is not None else None,
         "is_admin": is_admin,
         "remaining": [
             sum(tile["id"] not in {p["id"] for p in state["placed"].values()} for tile in hand)
@@ -325,7 +411,7 @@ def place(
             raise HTTPException(400, "Nie masz takiego heksu")
         if any(t["id"] == body.tile_id for t in state["placed"].values()):
             raise HTTPException(409, "Ten heks jest już na planszy")
-        state["placed"][str(body.index)] = tile
+        state["placed"][str(body.index)] = official_tile(tile)
         state["step"] += 1
         if state["step"] == 32:
             state["stage"] = "done"

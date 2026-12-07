@@ -4,3 +4,50 @@
 
 [hidden]{display:none!important}.room-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#101d31;border:1px solid #2b4560;border-radius:12px;padding:13px 15px;margin-bottom:16px}.room-tools input{min-width:210px;flex:1;background:#0d192a;border:1px solid #3c5976;border-radius:7px;padding:9px;color:#c9e6ff;font:12px monospace}.room-tools .help{font-size:12px;color:#94bad0}.newroom{max-width:640px;margin:6vh auto;background:linear-gradient(180deg,#12253d,#0b172a);border:1px solid #365573;border-radius:17px;padding:34px}.newroom h2{font-size:24px;padding:0;margin:0 0 12px}.newroom p{color:#a7c0d8;margin-bottom:18px}.name-box{display:flex;gap:8px;margin:0 16px 13px}.name-box input{width:100%;min-width:0;background:#0d192a;border:1px solid #385778;border-radius:8px;color:white;padding:10px;font:inherit}.name-box input:focus{outline:2px solid #5fe0c5}.seatbuttons{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.seatbuttons button{padding:6px 9px;font-size:11px}.banner{padding:11px 15px;background:#44342a;border:1px solid #947553;border-radius:8px;color:#ffe9c9;margin-bottom:14px}.public-choice{color:#96b9d1;font-size:12px;margin-top:7px}.room-state{font-size:12px;color:#9eb8d1}.owned{border-color:#5fe0c5;background:#163747}.selected-label{display:inline-block;font-size:10px;background:#2d6d5f;color:#b5ffdf;padding:3px 6px;border-radius:5px}.loading{opacity:.55}.footer{margin-top:18px}.room-id{color:#9fe8d9;font-family:monospace}.subheading{color:#b6cadd;font-size:12px}.role{color:#a4e7de}.joinhelp{font-size:12px;color:#8caac8;margin:0 16px 10px}.statusok{color:#7aebc4}.break{word-break:break-all}.board .hex.open.available:not(.actionable){cursor:default}.board .hex.open.available:not(.actionable):hover .shape{stroke:#46617b;fill:#132136}.board .hex.open.available.actionable{cursor:pointer}.board .hex.open.available.actionable:hover .shape{stroke:#61ead8;fill:#1b494d}
 @media (max-width:1000px){.grid{grid-template-columns:1fr!important}.board{max-height:650px}.newroom{margin:4vh auto}}@media (max-width:570px){.wrap{padding:12px}.header h1{font-size:22px}.room-tools{align-items:stretch}.room-tools input{width:100%;min-width:100px}.newroom{padding:21px}.progress{flex-wrap:wrap}.room-tools button{flex:1}}
+
+/* Metadane planet, wartości zasobów i specjalizacje technologiczne. */
+.tile {display:block;cursor:default;padding:12px 11px}
+.tile.selectable {cursor:pointer}
+.tile.selectable:hover {border-color:#65cfbf;background:#193b4d}
+.tile-heading {display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.tile-heading .thumb {flex:0 0 36px;height:34px}
+.tile-title {min-width:0;flex:1;display:grid;gap:2px}
+.tile-title b {font-size:12px;line-height:1.28;overflow-wrap:anywhere}
+.tile-title small {font-size:10px;color:#8fb4d0}
+.tile-data {display:grid;gap:8px}
+.tile-data.condensed {gap:6px}
+.tile-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tile-metrics>span {display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid #34516a;background:#132a3c;border-radius:6px;padding:5px 8px}
+.tile-metrics b {font-size:14px;color:#f5e1b5}
+.tile-metrics small {font-size:10px;color:#aec4d8}
+.planet-row {border-left:2px solid #2e9cc0;background:#11243b;padding:7px 8px;border-radius:4px}
+.planet-top {display:flex;justify-content:space-between;gap:8px;align-items:start}
+.planet-top b {font-size:12px;word-break:break-word}
+.planet-values {display:flex;gap:4px;flex-shrink:0}
+.planet-values span {font-weight:750;font-size:11px;color:#ebd5a5;border:1px solid #4a6070;border-radius:5px;padding:2px 5px}
+.planet-bottom,.tile-tags {display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px}
+.trait {font-size:10px;color:#b1c9df}
+.tech,.feature,.legendary {border-radius:5px;padding:2px 6px;font-size:10px;display:inline-flex;align-items:center;gap:3px;font-weight:650}
+.tech-biotyka {background:#234e35;color:#a8e8ad;border:1px solid #34734d}
+.tech-cybernetyka {background:#564922;color:#f4df91;border:1px solid #866d29}
+.tech-napędy {background:#214976;color:#a9d8fa;border:1px solid #346da3}
+.tech-wojna {background:#662f33;color:#ffa6a0;border:1px solid #aa4e54}
+.legendary {background:#674e29;color:#f9dea1;border:1px solid #a87b32}
+.feature {background:#1b344c;color:#bfe6ff;border:1px solid #3b6780}
+.feature.anomaly {background:#4b2938;color:#ffc2cb;border-color:#80536b}
+.tile-origin {font-size:10px;color:#8fa4bf}
+.planet-empty {font-size:11px;color:#9eb8cb;font-style:italic}
+.tile.readonly {opacity:.85}
+.tile.selected {box-shadow:0 0 0 1px #8ff0dc}
+.hand-count {margin:9px 0 12px;color:#bfd0de;font-size:12px}
+.hex .metric {font-size:9px;fill:#ffe9af}
+.hex .tech-symbol {font-size:7px;fill:#a5f3d9}
+.hex.inspectable {cursor:pointer}
+.hex.inspected .shape {stroke:#e5d07b;stroke-width:3;filter:drop-shadow(0 0 6px #f4c66544)}
+.hex.inspectable:hover .shape {stroke:#f5d58b;stroke-width:3}
+.hex-details {margin:4px 16px 13px;background:#101f31;border:1px solid #55738b;border-radius:10px;padding:12px 14px}
+.inspection-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.inspection-heading b {font-size:14px}
+.inspection-heading button {font-size:11px;padding:6px 9px}
+.right .content {max-height:70vh;overflow-y:auto}
+@media (max-width:1100px){.right .content {max-height:none;display:block}}

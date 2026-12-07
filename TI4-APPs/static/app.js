@@ -12,6 +12,7 @@
   let selectedTile = null;
   let lastVersion = -1;
   let polling = false;
+  let inspectedIndex = null;
 
   function seatKey() { return `ti4-draft:seat:${roomId}`; }
   function adminKey() { return `ti4-draft:admin:${roomId}`; }
@@ -68,6 +69,58 @@
     return out;
   }
   const positions = [{q:0,r:0,ring:0}, ...ring(1), ...ring(2), ...ring(3)];
+
+  const techLabels = {
+    'biotyka': 'Biotyka',
+    'cybernetyka': 'Cybernetyka',
+    'napędy': 'Napędy',
+    'wojna': 'Wojna',
+  };
+  function planetRowHTML(planet) {
+    const badges = (planet.specialties || []).map((s) =>
+      `<span class="tech tech-${escape(s)}" title="Specjalizacja technologiczna: ${escape(s)}">✦ ${escape(techLabels[s] || s)}</span>`).join('');
+    return `<div class="planet-row">
+      <div class="planet-top"><b>${escape(planet.name)}</b><span class="planet-values"><span title="Zasoby">Z ${planet.resources}</span><span title="Wpływy">W ${planet.influence}</span></span></div>
+      <div class="planet-bottom"><span class="trait">${planet.trait ? `Cecha: ${escape(planet.trait)}` : 'Bez cechy'}</span>${badges}${planet.legendary ? `<span class="legendary" title="Osobna karta zdolności legendarnej planety">★ Legendarna${planet.legendary_ability ? ' - ' + escape(planet.legendary_ability) : ''}</span>` : ''}</div>
+    </div>`;
+  }
+  function tileDetailsHTML(t, condensed=false) {
+    const planets = (t.planets || []).length
+      ? t.planets.map(planetRowHTML).join('')
+      : '<div class="planet-empty">Brak planet</div>';
+    const tags = [
+      ...(t.wormholes || []).map(w => `<span class="feature wormhole">Tunel ${escape(w)}</span>`),
+      ...(t.anomalies || []).map(a => `<span class="feature anomaly">${escape(a)}</span>`),
+    ].join('');
+    return `<div class="tile-data ${condensed?'condensed':''}">
+      <div class="tile-metrics"><span><b>Z ${t.resources ?? 0}</b> <small>Zasoby</small></span><span><b>W ${t.influence ?? 0}</b> <small>Wpływy</small></span></div>
+      ${planets}
+      ${tags ? `<div class="tile-tags">${tags}</div>` : ''}
+      <div class="tile-origin">${escape(t.set || '')}</div>
+    </div>`;
+  }
+  function tileCardHTML(t, canSelect=false) {
+    const selected = selectedTile === t.id;
+    return `<div class="tile ${t.type === 'red' ? 'red' : ''} ${selected ? 'selected' : ''} ${canSelect ? 'selectable' : 'readonly'}" ${canSelect ? `data-tile="${t.id}" role="button" tabindex="0" aria-pressed="${selected}"` : ''}>
+      <div class="tile-heading"><span class="thumb">${t.id}</span><span class="tile-title"><b>${escape(t.name)}</b><small>${t.type === 'blue' ? 'Niebieski' : 'Czerwony'} · kafelek nr ${t.id}</small></span>${selected ? '<span class="selected-label">WYBRANY</span>' : ''}</div>
+      ${tileDetailsHTML(t,true)}
+    </div>`;
+  }
+  function tileTooltip(t) {
+    const planetLines=(t.planets||[]).map(p=>{
+      const spec=(p.specialties||[]).length ? ` · specjalizacja: ${p.specialties.join(', ')}`:'';
+      return `${p.name}: zasoby ${p.resources}, wpływy ${p.influence}${spec}${p.legendary?' · legendarna':''}`;
+    });
+    return [`Heks ${t.id}: ${t.name}`, ...planetLines, ...(t.anomalies||[]), ...(t.wormholes||[]).map(w=>'Tunel: '+w)].join('\n');
+  }
+  function renderHexDetails() {
+    const el=$('hexDetails');
+    const tile=inspectedIndex===null?null:state?.placed?.[inspectedIndex];
+    if (!tile) {el.hidden=true; el.innerHTML='';return;}
+    el.hidden=false;
+    el.innerHTML=`<div class="inspection-heading"><b>Heks nr ${tile.id}: ${escape(tile.name)}</b><button type="button" id="closeHexDetails" aria-label="Zamknij szczegóły">Zamknij</button></div>${tileDetailsHTML(tile)}`;
+    $('closeHexDetails').onclick=()=>{inspectedIndex=null;renderHexDetails();drawBoard()};
+  }
 
   function renderPlayers() {
     const me = state.my_seat;
@@ -143,29 +196,27 @@
       $('boardHint').textContent = `${state.seats.filter(s => s.choice).length}/4 graczy wybrało rasę. Po wyborach organizator uruchomi budowę galaktyki.`;
     } else if (stage === 'done') {
       $('rightTitle').textContent = 'Gotowa galaktyka';
-      $('rightBody').innerHTML = `<div class="status"><div class="big">32 / 32</div><p>Wszyscy zakończyli rozmieszczanie heksów.</p></div><div class="note">Eksport JSON zawiera numery kafelków i współrzędne na mapie.</div>`;
-      $('boardHint').textContent = 'Rozmieszczono 32/32 heksy. Pobierz wynik i odtwórz mapę przy stole.';
+      $('rightBody').innerHTML = `<div class="status"><div class="big">32 / 32</div><p>Wszyscy zakończyli rozmieszczanie heksów.</p></div><div class="note">Kliknij heks na mapie, aby sprawdzić planety, zasoby, wpływy, specjalizacje technologiczne i anomalie. Eksport JSON zawiera również te informacje.</div>`;
+      $('boardHint').textContent = 'Rozmieszczono 32/32 heksy. Kliknij heks, aby zobaczyć jego planety i wartości.';
     } else {
-      $('rightTitle').textContent = 'Wybór heksu';
+      $('rightTitle').textContent = 'Twój zestaw heksów';
       const turn = state.turn;
       const chosen = Object.values(state.placed).map(x => x.id);
       const myTurn = me !== null && me === turn;
       const hand = (state.my_hand || []).filter(t => !chosen.includes(t.id));
-      if (!myTurn) {
-        $('rightBody').innerHTML = `<div class="note">Ruch ${state.step+1}/32. Teraz wybiera <b style="color:${colors[turn]}">${escape(turnName())}</b>. Twój heks będzie można wybrać w Twojej turze.</div>
-          ${me !== null ? `<p class="headline">Pozostało Ci ${state.remaining[me]} heksów.</p>` : '<p class="headline">Zajmowanie miejsc zostało zakończone.</p>'}`;
-      } else {
-        $('rightBody').innerHTML = `<p class="headline">Twój ruch ${state.step+1}/32. Wybierz 1 heks:</p>
-          ${hand.map(t => `<div class="tile ${t.type === 'red' ? 'red' : ''} ${selectedTile === t.id ? 'selected' : ''}" data-tile="${t.id}"><div class="thumb">${t.id}</div><div><div class="name">${escape(t.name)}</div><div class="type">${t.type === 'blue' ? 'Niebieski' : 'Czerwony'} · kafelek przykładowy</div></div></div>`).join('')}
-          <div class="note">Po wybraniu heksu kliknij wolne pole w aktywnym pierścieniu mapy.</div>`;
-        $('rightBody').querySelectorAll('[data-tile]').forEach((btn) => btn.onclick = () => {
-          selectedTile = Number(btn.dataset.tile);
-          renderRight();
-          drawBoard();
-        });
-      }
+      let message = myTurn
+        ? `<p class="headline">Twój ruch ${state.step+1}/32 - wybierz heks i pole na planszy.</p>`
+        : `<div class="note">Ruch ${state.step+1}/32. Teraz wybiera <b style="color:${colors[turn]}">${escape(turnName())}</b>. Możesz przejrzeć własne heksy.</div>`;
+      if (me === null) message += '<p class="headline">Rezerwacje zostały zakończone. Możesz oglądać gotowe heksy na mapie.</p>';
+      else message += `<div class="hand-count">Pozostało Ci <b>${state.remaining[me]}</b> heksów (${hand.filter(x=>x.type==='blue').length} niebieskich / ${hand.filter(x=>x.type==='red').length} czerwonych)</div>`;
+      $('rightBody').innerHTML = message + hand.map(t=>tileCardHTML(t,myTurn)).join('') + (myTurn ? '<div class="note">Po wybraniu heksu kliknij wolne pole aktywnego pierścienia.</div>':'');
+      $('rightBody').querySelectorAll('[data-tile]').forEach((btn) => {
+        function selectThis() {selectedTile=Number(btn.dataset.tile);renderRight();drawBoard();}
+        btn.onclick=selectThis;
+        btn.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectThis();}};
+      });
       const first = positions.find((p,k) => p.ring > 0 && !homeIndices.includes(k) && !state.placed[k]);
-      $('boardHint').textContent = `Ruch ${state.step+1}/32 · ${turnName()} · aktywny pierścień: ${first?.ring ?? 3}`;
+      $('boardHint').textContent = `Ruch ${state.step+1}/32 · ${turnName()} · aktywny pierścień: ${first?.ring ?? 3}. Kliknij już położony heks, aby zobaczyć jego parametry.`;
     }
     $('download').disabled = stage !== 'done';
   }
@@ -207,12 +258,35 @@
       else if (home) {
         tx('DOM',pt.y-8); tx(`G${homeN+1}`,pt.y+9);
         tx(state.seats[homeN]?.choice?.split(' ')[0]?.slice(0,10) || 'Macierzysty',pt.y+23,'minor');
-      } else if (tile) { tx('#'+tile.id,pt.y-6); tx(tile.name.slice(0,13),pt.y+11,'minor'); }
+      } else if (tile) {
+        tx('#'+tile.id,pt.y-23);
+        const label=(tile.planets||[]).map(p=>p.name);
+        if (label.length === 0) {
+          tx((tile.anomalies||[]).length ? (tile.anomalies[0].length>17?'Anomalia':tile.anomalies[0]) : 'Pusty układ',pt.y-3,'minor');
+        } else if (label.length === 1) {
+          tx(label[0].slice(0,15),pt.y-5,'minor');
+        } else {
+          tx(label[0].slice(0,12),pt.y-8,'minor');
+          tx((label.length === 2 ? label[1] : label[1]+' +'+(label.length-2)).slice(0,16),pt.y+3,'minor');
+        }
+        tx(`Z ${tile.resources ?? 0}  /  W ${tile.influence ?? 0}`,pt.y+18,'metric');
+        const special=(tile.planets||[]).flatMap(p=>p.specialties||[]);
+        const notes=[...(tile.wormholes||[]).map(w=>w==='alfa'?'α':w==='beta'?'β':'γ'),...(special.length?['✦ '+special.join(', ')] : []), ...(tile.legendary?['★']:[])];
+        if (notes.length)tx(notes.join(' ').slice(0,22),pt.y+29,'tech-symbol');
+        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');
+        tip.textContent=tileTooltip(tile);
+        group.appendChild(tip);
+      }
       else { tx('○',pt.y-5,'muted'); tx(`P${p.ring} · ${k}`,pt.y+13,'minor'); }
-      if (actionable) group.addEventListener('click', () => placeTile(k));
+      if (tile) {
+        group.classList.add('inspectable');
+        if (inspectedIndex===k)group.classList.add('inspected');
+        group.addEventListener('click',()=>{inspectedIndex=k;drawBoard();renderHexDetails();});
+      } else if (actionable) group.addEventListener('click', () => placeTile(k));
       svg.appendChild(group);
     });
     $('boardCount').textContent = `${state.step} / 32 heksów`;
+    renderHexDetails();
     $('p1').className = 'stage-pill '+(state.stage === 'rasy'?'active':'done');
     $('p2').className = 'stage-pill '+(state.stage === 'mapa'?'active':state.stage === 'done'?'done':'');
     $('p3').className = 'stage-pill '+(state.stage === 'done'?'active':'');
@@ -280,7 +354,7 @@
       tiles: Object.entries(state.placed).map(([index,t]) => ({
         index:Number(index), ...positions[Number(index)], ...t,
       })),
-      note: 'Przykładowe dane kafelków, niezweryfikowane pod kątem oficjalnej talii.',
+      note: 'Dane kafelków podstawki i Proroctwa królów: planety, zasoby, wpływy, cechy i specjalizacje technologiczne.',
     };
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a = document.createElement('a');

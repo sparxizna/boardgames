@@ -23,7 +23,7 @@
     <h2>Stwórz pokój draftu</h2>
     <p>Każdy gracz rezerwuje swoje miejsce. Nie można wybierać za innych ani podbierać im ras. Stan mapy aktualizuje się na wszystkich urządzeniach.</p>
     <div class="buttons"><button id="createRoom" class="primary">Utwórz nowy pokój</button></div>
-    <p class="subheading" style="margin-top:18px">Wersja demonstracyjna - nazwy i numery kafelków są przykładowe, a ich katalog nie odpowiada jeszcze wszystkim kafelkom z podstawki i dodatku.</p>
+    <p class="subheading" style="margin-top:18px">Katalog zawiera prawdziwe kafelki z gry podstawowej i Proroctwa królów, wraz z planetami, zasobami, wpływami, cechami i specjalizacjami technologicznymi.</p>
   </section>
 
   <div id="draftUI" hidden>
@@ -59,6 +59,7 @@
         <div class="center-title"><h2>Mapa standardowa · 4 osoby</h2><span class="pill" id="boardCount">0 / 32 heksów</span></div>
         <div class="meta"><span>37 pól razem</span><span>0 korytarzy</span><span>3 pierścienie</span></div>
         <svg id="board" class="board" viewBox="0 0 700 650" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa dla czterech graczy"></svg>
+        <div id="hexDetails" class="hex-details" hidden aria-live="polite"></div>
         <div class="selection-bar" id="boardHint">Zarezerwuj swoje miejsce i wybierz rasę.</div>
         <div class="hint"><div class="legend">
           <span><i class="swatch" style="background:#62421d"></i>Mecatol Rex</span>
@@ -76,7 +77,7 @@
       </aside>
     </div>
 
-    <div class="footer">Samodzielny prototyp, nie oryginalny TI4 Lab. Nazwy i numery kafelków są <b>przykładowe</b>, a nie zweryfikowanym katalogiem z gry. Mechanizm rezerwacji i współdzielonego draftu działa na serwerze; pojedynczy link jest publiczny dla osób, którym go przekażesz. Rezerwacja jest chroniona losowym tokenem przeglądarki, nie kontem użytkownika.</div>
+    <div class="footer">Samodzielny prototyp, nie oryginalny TI4 Lab. Katalog obejmuje heksy gry podstawowej i Proroctwa królów (bez korytarzy nadprzestrzennych i układów macierzystych). Szczegóły kart zdolności legendarnych planet sprawdzaj w instrukcji. Mechanizm rezerwacji i współdzielonego draftu działa na serwerze; pojedynczy link jest publiczny dla osób, którym go przekażesz. Rezerwacja jest chroniona losowym tokenem przeglądarki, nie kontem użytkownika.</div>
   </div>
 </div>
 <script src="/static/app.js" defer></script>
