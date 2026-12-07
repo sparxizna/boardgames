@@ -1,0 +1,10 @@
+# Don't commit secrets or local database state
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+__pycache__/
+.venv/

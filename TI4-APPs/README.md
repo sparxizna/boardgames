@@ -138,3 +138,24 @@ Każda karta heksu ma link do zewnętrznego [katalogu rzeczywistych kafelków](h
 - Każde wdrożenie Render Free może zresetować nietrwałą bazę SQLite.
 
 Odnośniki do zewnętrznych grafik nie oznaczają udzielenia licencji na ich kopiowanie i rozpowszechnianie.
+
+
+## Neon PostgreSQL - trwały zapis pokojów
+
+Baza Neon jest włączana ustawieniem sekretnej zmiennej środowiskowej Render
+`DATABASE_URL`. Nie dodawaj connection stringa do GitHub, frontendowego
+JavaScript ani logów aplikacji. Jeśli zmienna nie jest ustawiona, aplikacja
+nadal używa lokalnego SQLite (`TI4_DB_PATH`).
+
+1. W Neon wybierz projekt, gałąź, bazę i rolę; skopiuj connection string
+   `postgresql://...?...sslmode=require` (może być pooled dla tej aplikacji).
+2. W Render ustaw sekret `DATABASE_URL` dla usługi `ti4-draft-4p`.
+3. Uruchom nowy deploy i sprawdź utworzenie pokoju, rezerwację miejsca,
+   odświeżenie aplikacji i zachowanie danych po restarcie.
+4. W trybie PostgreSQL operacje konkurencyjne korzystają z blokady rekordu
+   `SELECT ... FOR UPDATE`.
+5. Nieudana łączność z Neon nie przełącza aplikacji po cichu na SQLite.
+
+**Ważne:** istniejące pokoje zapisane w nietrwałej bazie SQLite Render
+nie są automatycznie kopiowane do Neon. Przed przełączeniem wyeksportuj
+ukończoną mapę do JSON. Nowe pokoje będą zapisywane trwale po wdrożeniu.

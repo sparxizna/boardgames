@@ -9,11 +9,11 @@ import hmac
 import json
 import os
 import secrets
-import sqlite3
 import time
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+
+from storage import DB_PATH, DuplicateRoomError, init_db, insert_room, read_room, tx
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse
@@ -21,7 +21,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = Path(os.environ.get("TI4_DB_PATH", "/data/ti4.sqlite"))
 
 FACTIONS = [
     "Federacja Sol", "Baronia Letnev", "Emirat Hacan", "Królestwo Xxcha",
@@ -258,47 +257,9 @@ def generate_state(old_seats: list[dict[str, Any]] | None = None) -> dict[str, A
 app = FastAPI(title="TI4 Draft Multiplayer", docs_url=None, redoc_url=None)
 
 
-def init_db() -> None:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(DB_PATH, timeout=15) as db:
-        db.execute("PRAGMA journal_mode=WAL")
-        db.execute("PRAGMA busy_timeout=15000")
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS rooms (
-                id TEXT PRIMARY KEY,
-                created REAL NOT NULL,
-                admin_hash TEXT NOT NULL,
-                state TEXT NOT NULL,
-                version INTEGER NOT NULL DEFAULT 1
-            )
-        """)
-
-
 init_db()
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
-
-@contextmanager
-def tx(room_id: str):
-    with sqlite3.connect(DB_PATH, timeout=15, isolation_level=None) as db:
-        db.execute("PRAGMA busy_timeout=15000")
-        db.execute("BEGIN IMMEDIATE")
-        try:
-            row = db.execute(
-                "SELECT state, version, admin_hash FROM rooms WHERE id = ?", (room_id,)
-            ).fetchone()
-            if row is None:
-                raise HTTPException(404, "Nie ma takiego pokoju")
-            state = json.loads(row[0])
-            yield state, row[2]
-            db.execute(
-                "UPDATE rooms SET state = ?, version = version + 1 WHERE id = ?",
-                (json.dumps(state, ensure_ascii=False), room_id),
-            )
-            db.execute("COMMIT")
-        except Exception:
-            db.execute("ROLLBACK")
-            raise
 
 
 def owner_index(state: dict[str, Any], token: str | None) -> int | None:
@@ -367,13 +328,11 @@ def create_room():
         rid = secrets.token_urlsafe(7)
         admin = secrets.token_urlsafe(32)
         try:
-            with sqlite3.connect(DB_PATH, timeout=15) as db:
-                db.execute(
-                    "INSERT INTO rooms (id, created, admin_hash, state, version) VALUES (?,?,?,?,1)",
-                    (rid, time.time(), sha256(admin), json.dumps(generate_state(), ensure_ascii=False)),
-                )
+            insert_room(
+                rid, time.time(), sha256(admin), json.dumps(generate_state(), ensure_ascii=False)
+            )
             return {"room_id": rid, "admin_token": admin, "path": f"/r/{rid}"}
-        except sqlite3.IntegrityError:
+        except DuplicateRoomError:
             continue
     raise HTTPException(500, "Nie udało się utworzyć pokoju")
 
@@ -384,10 +343,7 @@ def room_state(
     x_seat_token: str | None = Header(default=None),
     x_admin_token: str | None = Header(default=None),
 ):
-    with sqlite3.connect(DB_PATH, timeout=15) as db:
-        row = db.execute(
-            "SELECT state, version, admin_hash FROM rooms WHERE id = ?", (room_id,)
-        ).fetchone()
+    row = read_room(room_id)
     if row is None:
         raise HTTPException(404, "Nie ma takiego pokoju")
     state, version, admin_hash = json.loads(row[0]), row[1], row[2]
