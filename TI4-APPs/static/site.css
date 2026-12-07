@@ -60,3 +60,6 @@
 .board .hex.open.available.blocked-target { cursor: not-allowed; }
 .board .hex.open.available.blocked-target .shape,
 .board .hex.open.available.blocked-target:hover .shape { stroke: #e48a91; stroke-dasharray: 4 5; fill: #302333; }
+
+.original-tile-link{display:inline-block;margin:9px 0 0;padding:4px 8px;border:1px solid #41698a;border-radius:6px;color:#b9e8ff;font-size:12px;line-height:1.45;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.original-tile-link:hover,.original-tile-link:focus{border-color:#72cce2;background:#143a52;color:#fff}

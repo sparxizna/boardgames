@@ -9,7 +9,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 os.environ.setdefault("TI4_DB_PATH", os.path.join(tempfile.gettempdir(), "ti4_api_tests.sqlite"))
-from app import POSITIONS, HOME_INDICES, TILE_CATALOG, TILES_BY_ID, NEIGHBORS, conflicts_at, legal_placements, DB_PATH
+from app import POSITIONS, HOME_INDICES, LEGACY_HOME_INDICES, TILE_CATALOG, TILES_BY_ID, NEIGHBORS, conflicts_at, legal_placements, DB_PATH, home_indices_for, generate_state
 
 BASE = os.environ.get("TI4_TEST_URL", "http://127.0.0.1:8894")
 
@@ -29,6 +29,19 @@ assert TILES_BY_ID[67]["anomalies"] == ["Szczelina grawitacyjna"]
 assert TILES_BY_ID[68]["planets"][0]["name"] == "Everra"
 assert TILES_BY_ID[79]["wormholes"] == ["alfa"]
 assert len(api("/api/tiles").json()) == 54
+assert HOME_INDICES == [19,33,28,24]
+assert home_indices_for(generate_state()) == HOME_INDICES
+assert home_indices_for({}) == LEGACY_HOME_INDICES
+from app import first_available_ring
+legacy = {"placed": {str(i): TILES_BY_ID[46] for i in range(1,19)}, "hands": [[],[],[],[]]}
+assert first_available_ring(legacy) == 3
+assert first_available_ring({**legacy, "home_indices": HOME_INDICES}) == 3
+# Kolejność G1 -> G2 -> G3 -> G4 na widoku planszy jest zgodna z kierunkiem zegara.
+import math
+angles = [math.atan2(POSITIONS[i]["r"] * 1.5,
+                     math.sqrt(3) * (POSITIONS[i]["q"] + POSITIONS[i]["r"] / 2))
+          for i in HOME_INDICES]
+assert all(0 < ((angles[(i+1)%4]-angles[i])%(2*math.pi)) < math.pi for i in range(4))
 
 # Reguły budowania galaktyki - Living Rules Reference 2.0, s. 5.
 assert set(NEIGHBORS[0]) == set(range(1, 7))
@@ -111,6 +124,7 @@ for i in range(4):
 r=api(path+"/start", "POST", headers=admin)
 assert r.status_code==200,r.text
 assert getseat()["stage"] == "mapa"
+assert getseat()["home_indices"] == HOME_INDICES
 
 for step in range(32):
     st=getseat()

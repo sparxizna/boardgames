@@ -127,3 +127,14 @@ Aplikacja nie zawiera PDF-ów z instrukcjami i nie publikuje żadnych materiał�
 - Nie można obejść walidacji przez zapytanie HTTP do API. UI pokazuje dozwolone pola wybranego heksu i informuje o wyjątkach.
 
 Uwaga: wyjątek z angielskiej instrukcji nie definiuje szczegółowego algorytmu rozstrzygającego „brak innej możliwości”. Aplikacja przyjmuje powyższą ostrożną interpretację; ograniczenia nie są sprawdzane dla już położonych heksów w starszych pokojach.
+
+## Weryfikacja heksów i grafiki
+
+Każda karta heksu ma link do zewnętrznego [katalogu rzeczywistych kafelków](https://ti4rules.com/compendium/systems/) po numerze kafelka. Obrazy nie są kopiowane ani hostowane w tej aplikacji. W szczególności nie są to grafiki generowane przez AI.
+
+- Nowo tworzone pokoje numerują domy G1-G4 w kierunku zgodnym z ruchem wskazówek zegara. Stare pokoje zachowują swoje wcześniejsze przypisanie pozycji.
+- Widma z Creussa otrzymują na planszy Bramę Creuss #17, a ich układ macierzysty #51 znajduje się poza galaktyką.
+- Eksport JSON uwzględnia pozycje żetonów pogranicza i osobno węzeł tuneli czasoprzestrzennych.
+- Każde wdrożenie Render Free może zresetować nietrwałą bazę SQLite.
+
+Odnośniki do zewnętrznych grafik nie oznaczają udzielenia licencji na ich kopiowanie i rozpowszechnianie.

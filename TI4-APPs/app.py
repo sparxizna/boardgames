@@ -123,7 +123,14 @@ def official_tile(tile: dict[str, Any]) -> dict[str, Any]:
     return TILES_BY_ID.get(tile.get("id"), tile)
 
 
-HOME_INDICES = [19, 24, 28, 33]
+# Nowe pokoje: G1-G4 zgodnie z ruchem wskazówek zegara na planszy.
+# Pokoje sprzed poprawki zachowują poprzednie oznaczenia domów.
+LEGACY_HOME_INDICES = [19, 24, 28, 33]
+HOME_INDICES = [19, 33, 28, 24]
+
+
+def home_indices_for(state: dict[str, Any]) -> list[int]:
+    return state.get("home_indices", LEGACY_HOME_INDICES)
 
 
 def make_positions() -> list[dict[str, int]]:
@@ -192,7 +199,7 @@ def legal_placements(state: dict[str, Any], seat: int) -> tuple[dict[str, list[i
     if current_ring is None:
         return {}, False
     empty = [i for i, p in enumerate(POSITIONS)
-             if p["ring"] == current_ring and i not in HOME_INDICES
+             if p["ring"] == current_ring and i not in home_indices_for(state)
              and str(i) not in state["placed"]]
     placed_ids = {t["id"] for t in state["placed"].values()}
     hand = [official_tile(t) for t in state["hands"][seat] if t["id"] not in placed_ids]
@@ -239,7 +246,7 @@ def generate_state(old_seats: list[dict[str, Any]] | None = None) -> dict[str, A
     ]
     seats = [{**seat, "choice": None} for seat in seats]
     return {
-        "stage": "rasy", "seats": seats,
+        "stage": "rasy", "seats": seats, "home_indices": HOME_INDICES.copy(),
         "faction_options": [factions[i*3:i*3+3] for i in range(4)],
         "speaker": secrets.randbelow(4),
         "hands": hands,
@@ -320,7 +327,7 @@ def turn_at(speaker: int, step: int) -> int:
 
 def first_available_ring(state: dict[str, Any]) -> int | None:
     for i, pos in enumerate(POSITIONS):
-        if i and i not in HOME_INDICES and str(i) not in state["placed"]:
+        if i and i not in home_indices_for(state) and str(i) not in state["placed"]:
             return pos["ring"]
     return None
 
@@ -391,6 +398,7 @@ def room_state(
         "version": version,
         "stage": state["stage"],
         "speaker": state["speaker"],
+        "home_indices": home_indices_for(state),
         "step": state["step"],
         "turn": turn_at(state["speaker"], state["step"]) if state["step"] < 32 else None,
         "seats": [
@@ -474,7 +482,7 @@ def place(
             raise HTTPException(409, "Nie trwa etap układania heksów")
         if turn_at(state["speaker"], state["step"]) != seat:
             raise HTTPException(403, "Teraz ruch ma inny gracz")
-        if body.index in HOME_INDICES or str(body.index) in state["placed"]:
+        if body.index in home_indices_for(state) or str(body.index) in state["placed"]:
             raise HTTPException(409, "To pole jest zajęte")
         ring = first_available_ring(state)
         if ring is None or POSITIONS[body.index]["ring"] != ring:

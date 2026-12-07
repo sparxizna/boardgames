@@ -59,7 +59,7 @@
 
   function seatsLabel(i) { return state.seats[i]?.name || `Gracz ${i+1}`; }
   function turnName() { return state.turn !== null ? seatsLabel(state.turn) : ''; }
-  const homeIndices = [19, 24, 28, 33];
+  let homeIndices = [19, 24, 28, 33]; // dawne pokoje; nowe otrzymują układ z serwera
   function ring(radius) {
     const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
     let q = -radius, r = radius, out = [];
@@ -104,6 +104,9 @@
     return `<div class="tile ${t.type === 'red' ? 'red' : ''} ${selected ? 'selected' : ''} ${canSelect ? 'selectable' : 'readonly'}" ${canSelect ? `data-tile="${t.id}" role="button" tabindex="0" aria-pressed="${selected}"` : ''}>
       <div class="tile-heading"><span class="thumb">${t.id}</span><span class="tile-title"><b>${escape(t.name)}</b><small>${t.type === 'blue' ? 'Niebieski' : 'Czerwony'} · kafelek nr ${t.id}</small></span>${selected ? '<span class="selected-label">WYBRANY</span>' : ''}</div>
       ${tileDetailsHTML(t,true)}
+      <a class="original-tile-link" href="https://ti4rules.com/compendium/systems/${t.id}/"
+         target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"
+         title="Otwórz zewnętrzną stronę z autentyczną grafiką kafelka">Zobacz prawdziwy heks nr ${t.id} ↗</a>
     </div>`;
   }
   function tileTooltip(t) {
@@ -118,7 +121,7 @@
     const tile=inspectedIndex===null?null:state?.placed?.[inspectedIndex];
     if (!tile) {el.hidden=true; el.innerHTML='';return;}
     el.hidden=false;
-    el.innerHTML=`<div class="inspection-heading"><b>Heks nr ${tile.id}: ${escape(tile.name)}</b><button type="button" id="closeHexDetails" aria-label="Zamknij szczegóły">Zamknij</button></div>${tileDetailsHTML(tile)}`;
+    el.innerHTML=`<div class="inspection-heading"><b>Heks nr ${tile.id}: ${escape(tile.name)}</b><button type="button" id="closeHexDetails" aria-label="Zamknij szczegóły">Zamknij</button></div>${tileDetailsHTML(tile)}<p><a class="original-tile-link" href="https://ti4rules.com/compendium/systems/${tile.id}/" target="_blank" rel="noopener noreferrer">Zobacz autentyczny heks ${tile.id} ↗</a></p>`;
     $('closeHexDetails').onclick=()=>{inspectedIndex=null;renderHexDetails();drawBoard()};
   }
 
@@ -267,8 +270,18 @@
       }
       if (k===0) { tx('MECATOL',pt.y-5); tx('REX',pt.y+10); }
       else if (home) {
-        tx('DOM',pt.y-8); tx(`G${homeN+1}`,pt.y+9);
-        tx(state.seats[homeN]?.choice?.split(' ')[0]?.slice(0,10) || 'Macierzysty',pt.y+23,'minor');
+        const faction = state.seats[homeN]?.choice || '';
+        if (faction === 'Widma z Creussa') {
+          tx('BRAMA CREUSS',pt.y-8);
+          tx('#17 · G'+(homeN+1),pt.y+9);
+          tx('Dom #51 poza mapą',pt.y+23,'minor');
+          const tip=document.createElementNS('http://www.w3.org/2000/svg','title');
+          tip.textContent='Widma z Creussa: Brama Creuss (#17) w miejscu startowym; układ macierzysty (#51) poza mapą, połączony tunelem delta.';
+          group.appendChild(tip);
+        } else {
+          tx('DOM',pt.y-8); tx(`G${homeN+1}`,pt.y+9);
+          tx(faction.split(' ')[0]?.slice(0,10) || 'Macierzysty',pt.y+23,'minor');
+        }
       } else if (tile) {
         tx('#'+tile.id,pt.y-23);
         const label=(tile.planets||[]).map(p=>p.name);
@@ -309,6 +322,8 @@
     $('welcome').hidden = true;
     $('draftUI').hidden = false;
     $('roomLabel').textContent = state.id;
+    homeIndices = Array.isArray(state.home_indices) && state.home_indices.length === 4
+      ? state.home_indices : [19, 24, 28, 33];
     $('invite').value = `${location.origin}/r/${state.id}`;
     $('connState').textContent = 'Synchronizacja online';
     renderPlayers();
@@ -359,13 +374,18 @@
     if (state?.stage !== 'done') return;
     const payload = {
       type:'TI4_4P_NO_HYPERLANES_MULTIPLAYER_PROTOTYPE',
-      players: state.seats.map((s,i)=>({name:s.name,faction:s.choice,homeIndex:homeIndices[i]})),
+      players: state.seats.map((s,i)=>({name:s.name,faction:s.choice,homeIndex:homeIndices[i], ...(s.choice === "Widma z Creussa" ? {boardTile:17,homeTile:51,homeOutsideGalaxy:true} : {})})),
       speaker: state.seats[state.speaker].name,
       center:'Mecatol Rex',
+      wormholeNexus:'Poza galaktyką; strona nieaktywna (tylko tunel gamma)',
       tiles: Object.entries(state.placed).map(([index,t]) => ({
         index:Number(index), ...positions[Number(index)], ...t,
       })),
-      note: 'Dane kafelków podstawki i Proroctwa królów: planety, zasoby, wpływy, cechy i specjalizacje technologiczne.',
+      frontierTokens: [
+        ...Object.entries(state.placed).filter(([,tile]) => !tile.planets?.length).map(([index,tile])=>({position:Number(index),tileId:tile.id})),
+        ...state.seats.flatMap((s,i)=>s.choice === 'Widma z Creussa' ? [{position:homeIndices[i],tileId:17,reason:'Brama Creuss nie ma planet'}] : []),
+      ],
+      note: 'Dane heksów podstawki i Proroctwa królów. Porównaj grafikę kafelka z zewnętrznym katalogiem. Na układach bez planet należy umieścić żetony pogranicza.',
     };
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a = document.createElement('a');
