@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TI4 - wspólny draft 4 osób bez korytarzy</title>
+  <link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div><div class="eyebrow">NIEZALEŻNY PROTOTYP • TI4 + PROROCTWO KRÓLÓW</div>
+      <h1>Draft galaktyki dla 4 graczy</h1>
+      <p class="sub">Wspólny pokój · 3 wylosowane rasy na osobę · 32 heksy · bez korytarzy</p>
+    </div>
+    <div class="chip"><span class="dot"></span><span id="connState">Połączenie z serwerem</span></div>
+  </div>
+
+  <div id="errorBanner" class="banner" hidden></div>
+
+  <section id="welcome" class="newroom">
+    <div class="eyebrow">JEDEN LINK DLA CAŁEJ CZWÓRKI</div>
+    <h2>Stwórz pokój draftu</h2>
+    <p>Każdy gracz rezerwuje swoje miejsce. Nie można wybierać za innych ani podbierać im ras. Stan mapy aktualizuje się na wszystkich urządzeniach.</p>
+    <div class="buttons"><button id="createRoom" class="primary">Utwórz nowy pokój</button></div>
+    <p class="subheading" style="margin-top:18px">Wersja demonstracyjna - nazwy i numery kafelków są przykładowe, a ich katalog nie odpowiada jeszcze wszystkim kafelkom z podstawki i dodatku.</p>
+  </section>
+
+  <div id="draftUI" hidden>
+    <section class="room-tools">
+      <b>Pokój <span class="room-id" id="roomLabel"></span></b>
+      <input id="invite" aria-label="Link do pokoju" readonly>
+      <button id="copyLink">Kopiuj link</button>
+      <span class="help" id="roleText">Dołącz do pokoju</span>
+    </section>
+
+    <div class="progress">
+      <span class="stage-pill" id="p1">1 · Wybór ras</span>
+      <span class="stage-pill" id="p2">2 · Budowa galaktyki</span>
+      <span class="stage-pill" id="p3">3 · Eksport</span>
+    </div>
+
+    <div class="grid">
+      <aside class="card">
+        <h2>Gracze i rezerwacje</h2>
+        <p class="joinhelp">Wpisz swoje imię i kliknij <b>Zarezerwuj</b> przy wolnym miejscu.</p>
+        <div class="name-box"><input id="myName" aria-label="Twoje imię" maxlength="32" placeholder="Twoje imię"></div>
+        <div class="content" id="players"></div>
+        <div class="box-actions">
+          <div class="buttons">
+            <button id="newDraft" hidden>Nowe losowanie</button>
+            <button id="startMap" class="primary" disabled hidden>Przejdź do mapy</button>
+          </div>
+        </div>
+        <div class="hint">Organizator może zwolnić błędnie zajęte miejsce. Przydział 3 ras dla każdego gracza jest niezależny od kolejności dołączania.</div>
+      </aside>
+
+      <section class="card">
+        <div class="center-title"><h2>Mapa standardowa · 4 osoby</h2><span class="pill" id="boardCount">0 / 32 heksów</span></div>
+        <div class="meta"><span>37 pól razem</span><span>0 korytarzy</span><span>3 pierścienie</span></div>
+        <svg id="board" class="board" viewBox="0 0 700 650" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa dla czterech graczy"></svg>
+        <div class="selection-bar" id="boardHint">Zarezerwuj swoje miejsce i wybierz rasę.</div>
+        <div class="hint"><div class="legend">
+          <span><i class="swatch" style="background:#62421d"></i>Mecatol Rex</span>
+          <span><i class="swatch" style="background:#315c72"></i>Macierzyste</span>
+          <span><i class="swatch" style="background:#6ca4e5"></i>Niebieskie</span>
+          <span><i class="swatch" style="background:#e58089"></i>Czerwone</span>
+        </div></div>
+      </section>
+
+      <aside class="card right">
+        <h2 id="rightTitle">Twoje rasy</h2>
+        <div class="content" id="rightBody"></div>
+        <div class="box-actions"><button id="download" class="primary" disabled>Pobierz układ JSON</button></div>
+        <div class="hint">Zmiany są zapisywane na serwerze (SQLite). Stan pozostałych graczy odświeża się co około 2 sekundy.</div>
+      </aside>
+    </div>
+
+    <div class="footer">Samodzielny prototyp, nie oryginalny TI4 Lab. Nazwy i numery kafelków są <b>przykładowe</b>, a nie zweryfikowanym katalogiem z gry. Mechanizm rezerwacji i współdzielonego draftu działa na serwerze; pojedynczy link jest publiczny dla osób, którym go przekażesz. Rezerwacja jest chroniona losowym tokenem przeglądarki, nie kontem użytkownika.</div>
+  </div>
+</div>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
