@@ -209,7 +209,15 @@
         : `<div class="note">Ruch ${state.step+1}/32. Teraz wybiera <b style="color:${colors[turn]}">${escape(turnName())}</b>. Możesz przejrzeć własne heksy.</div>`;
       if (me === null) message += '<p class="headline">Rezerwacje zostały zakończone. Możesz oglądać gotowe heksy na mapie.</p>';
       else message += `<div class="hand-count">Pozostało Ci <b>${state.remaining[me]}</b> heksów (${hand.filter(x=>x.type==='blue').length} niebieskich / ${hand.filter(x=>x.type==='red').length} czerwonych)</div>`;
-      $('rightBody').innerHTML = message + hand.map(t=>tileCardHTML(t,myTurn)).join('') + (myTurn ? '<div class="note">Po wybraniu heksu kliknij wolne pole aktywnego pierścienia.</div>':'');
+      const targets = state.legal_targets || {};
+      const availableForSelected = selectedTile !== null ? (targets[String(selectedTile)] || []) : [];
+      if (myTurn && state.forced_placement) {
+        message += '<div class="note">Wyjątek z instrukcji: nie ma żadnego ruchu bez naruszenia zasad sąsiedztwa. Możesz dołożyć heks mimo sąsiedztwa anomalii lub identycznych tuneli.</div>';
+      }
+      if (myTurn && selectedTile !== null && availableForSelected.length === 0) {
+        message += '<div class="note rules-warning">Wybrany heks nie ma dozwolonego pola. Wybierz inny heks - zasady nie pozwalają tu sąsiadować anomaliom ani tunelom tego samego typu.</div>';
+      }
+      $('rightBody').innerHTML = message + hand.map(t=>tileCardHTML(t,myTurn)).join('') + (myTurn ? '<div class="note">Wybierz heks. Na mapie podświetlą się tylko dozwolone pola. Sąsiednie anomalie i tunele tego samego typu są blokowane, o ile istnieje inny ruch.</div>':'');
       $('rightBody').querySelectorAll('[data-tile]').forEach((btn) => {
         function selectThis() {selectedTile=Number(btn.dataset.tile);renderRight();drawBoard();}
         btn.onclick=selectThis;
@@ -240,8 +248,11 @@
       const tile = state.placed[k];
       const cls = k===0 ? 'center' : home ? 'home' : tile ? tile.type : 'open';
       const available = state.stage === 'mapa' && first && p.ring === first.ring && !home && !tile;
-      const actionable = available && state.turn === state.my_seat && state.my_seat !== null;
-      group.setAttribute('class', `hex ${cls} ${available ? 'available' : ''} ${actionable ? 'actionable' : ''}`);
+      const myTurn = state.turn === state.my_seat && state.my_seat !== null;
+      const legalForTile = selectedTile !== null && (state.legal_targets?.[String(selectedTile)] || []).includes(k);
+      const actionable = available && myTurn && legalForTile;
+      const blocked = available && myTurn && selectedTile !== null && !legalForTile;
+      group.setAttribute('class', `hex ${cls} ${available ? 'available' : ''} ${actionable ? 'actionable' : ''} ${blocked ? 'blocked-target' : ''}`);
       const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
       poly.setAttribute('points',polygon(pt.x,pt.y));
       poly.setAttribute('class','shape');
@@ -283,6 +294,7 @@
         if (inspectedIndex===k)group.classList.add('inspected');
         group.addEventListener('click',()=>{inspectedIndex=k;drawBoard();renderHexDetails();});
       } else if (actionable) group.addEventListener('click', () => placeTile(k));
+      else if (blocked) group.addEventListener('click', () => showError('To pole jest niedozwolone dla wybranego heksu. Sprawdź sąsiednie anomalie i tunele lub wybierz inny heks.'));
       svg.appendChild(group);
     });
     $('boardCount').textContent = `${state.step} / 32 heksów`;
@@ -325,7 +337,6 @@
         if (next.stage !== 'mapa' || next.turn !== next.my_seat) selectedTile = null;
         render();
       }
-      clearError();
     } catch(error) { showError(error.message); }
     finally { polling = false; }
   }

@@ -16,7 +16,7 @@ Niezależny prototyp multiplayer bazujący na poprzednim demonstratorze HTML. Ni
 
 **Katalog heksów:** 54 rzeczywiste kafelki do losowania (36 niebieskich, 18 czerwonych), zgodnie z numeracją podstawki 19-50 i Proroctwa królów 59-80. Widok oraz eksport JSON zawierają nazwy i liczbę planet, zasoby, wpływy, specjalizacje technologiczne (biotyka / cybernetyka / napędy / wojna), cechy (kulturowa / przemysłowa / niegościnna), legendarność, tunele czasoprzestrzenne i anomalie. Węzeł tuneli, kafelki korytarzy i układy macierzyste nie są losowane do galaktyki.
 
-**Ograniczenia demonstratora:** Nie ma logowania kontem, historii cofania ruchów, filtra legalności sąsiadujących anomalii ani niezależnej weryfikacji tożsamości poza tokenem rezerwacji miejsca. Kto pierwszy zajmie *wolne miejsce*, ten otrzymuje prawo do tego miejsca, ale nie zyskuje prawa do wyboru ras pozostałych graczy. Połączenie HTTP poza localhost nie jest szyfrowane.
+**Ograniczenia demonstratora:** Nie ma logowania kontem, historii cofania ruchów, niezależnej weryfikacji tożsamości poza tokenem rezerwacji miejsca. Kto pierwszy zajmie *wolne miejsce*, ten otrzymuje prawo do tego miejsca, ale nie zyskuje prawa do wyboru ras pozostałych graczy. Połączenie HTTP poza localhost nie jest szyfrowane.
 
 ## Szybki start - Docker
 
@@ -115,3 +115,15 @@ Aplikacja nie zawiera PDF-ów z instrukcjami i nie publikuje żadnych materiał�
 - `GET /api/tiles` - pełny katalog kafelków, w tym zawartość obu wydań, możliwy do przeszukiwania programistycznie.
 - W graficznym edytorze każdy heks pokazuje sumy Z/W; kliknięcie gotowego heksu wyświetla wszystkie planety i ich szczegółowe wartości.
 - Źródła reguł: instrukcje PDF przechowywane w repozytorium `boardgames`. Dane liczbowe kafelków dodatkowo zestawiono z publicznym katalogiem `TI4 Lab` (`src/data/rawSystemData.ts`), z wykorzystaniem wyłącznie faktów o nazwach/liczbach, bez kopiowania kodu ani grafik. Nazwy legendarnych planet i zdolności dostosowano do polskiej instrukcji `TI10_Rulebook_v3_POL_3(2).pdf`.
+## Walidacja budowy galaktyki - reguły z instrukcji
+
+Źródło: `TI4_PoK_Living_Rules_Reference_v2.0_EN.pdf`, drukowana s. 5, **COMPLETE SETUP / PLACE SYSTEM TILES**.
+
+- Wąż: kolejność od mówcy, po czwartym graczu odwrócenie.
+- Wewnętrzny pierścień musi być kompletny przed kolejnym.
+- Układy z **anomaliami** nie mogą sąsiadować ze sobą, jeśli istnieje alternatywny ruch. Czerwone puste heksy nie są anomaliami. Dotyczy także anomalii z planetami, np. Cormund i Everra.
+- Układy z tunelem **alfa** (odpowiednio **beta**) nie mogą sąsiadować z innym układem z tym samym tunelem, gdy istnieje inny ruch. Różne rodzaje tuneli mogą sąsiadować.
+- Wyjątek *unless there is no other option*: serwer sprawdza **wszystkie pozostałe heksy danego gracza i wszystkie wolne pola aktywnego pierścienia**. Jeśli żadna para nie spełnia obu ograniczeń, zezwala na ruch wymuszony.
+- Nie można obejść walidacji przez zapytanie HTTP do API. UI pokazuje dozwolone pola wybranego heksu i informuje o wyjątkach.
+
+Uwaga: wyjątek z angielskiej instrukcji nie definiuje szczegółowego algorytmu rozstrzygającego „brak innej możliwości”. Aplikacja przyjmuje powyższą ostrożną interpretację; ograniczenia nie są sprawdzane dla już położonych heksów w starszych pokojach.

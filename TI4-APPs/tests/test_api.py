@@ -1,5 +1,7 @@
 """Run against a temporary running server: TI4_TEST_URL=http://127.0.0.1:8894 python tests/test_api.py"""
 import concurrent.futures
+import sqlite3
+import json
 import os
 import sys
 import tempfile
@@ -7,7 +9,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 os.environ.setdefault("TI4_DB_PATH", os.path.join(tempfile.gettempdir(), "ti4_api_tests.sqlite"))
-from app import POSITIONS, HOME_INDICES, TILE_CATALOG, TILES_BY_ID
+from app import POSITIONS, HOME_INDICES, TILE_CATALOG, TILES_BY_ID, NEIGHBORS, conflicts_at, legal_placements, DB_PATH
 
 BASE = os.environ.get("TI4_TEST_URL", "http://127.0.0.1:8894")
 
@@ -27,6 +29,40 @@ assert TILES_BY_ID[67]["anomalies"] == ["Szczelina grawitacyjna"]
 assert TILES_BY_ID[68]["planets"][0]["name"] == "Everra"
 assert TILES_BY_ID[79]["wormholes"] == ["alfa"]
 assert len(api("/api/tiles").json()) == 54
+
+# Reguły budowania galaktyki - Living Rules Reference 2.0, s. 5.
+assert set(NEIGHBORS[0]) == set(range(1, 7))
+assert all(i in NEIGHBORS[j] for i, near in enumerate(NEIGHBORS) for j in near)
+
+def rule_state(placed, hand):
+    return {
+        "placed": {str(idx): TILES_BY_ID[tile] for idx, tile in placed.items()},
+        "hands": [[TILES_BY_ID[tile] for tile in hand], [], [], []],
+    }
+
+neighbor = next(i for i in NEIGHBORS[1] if POSITIONS[i]["ring"] == 1)
+not_neighbor = next(i for i in range(1, 7) if i not in NEIGHBORS[1] and i != 1)
+assert conflicts_at(rule_state({1:41}, [42]), TILES_BY_ID[42], neighbor)
+assert not conflicts_at(rule_state({1:41}, [42]), TILES_BY_ID[42], not_neighbor)
+assert conflicts_at(rule_state({1:68}, [67]), TILES_BY_ID[67], neighbor)  # anomalia z planetą
+assert not conflicts_at(rule_state({1:46}, [42]), TILES_BY_ID[42], neighbor)  # pusty czerwony to nie anomalia
+assert conflicts_at(rule_state({1:39}, [79]), TILES_BY_ID[79], neighbor)  # alfa-alfa
+assert not conflicts_at(rule_state({1:39}, [40]), TILES_BY_ID[40], neighbor)  # alfa-beta
+
+restricted = rule_state({1:41}, [42, 46])
+legal, forced = legal_placements(restricted, 0)
+assert not forced and neighbor not in legal["42"] and not_neighbor in legal["42"]
+assert neighbor in legal["46"]
+
+# Gdy jedyne dostępne pole graniczy z anomalią, a jest jeszcze inny
+# dozwolony heks, to nie zezwalaj na wyjątek.
+almost_full = rule_state({1:41, 2:46, 3:47, 4:48, 5:49}, [42, 50])
+legal, forced = legal_placements(almost_full, 0)
+assert not forced and legal["42"] == [] and legal["50"] == [6]
+# Jeśli gracz nie ma żadnego ruchu bez naruszenia, wyjątek działa.
+forced_state = rule_state({1:41, 2:46, 3:47, 4:48, 5:49}, [42])
+legal, forced = legal_placements(forced_state, 0)
+assert forced and legal["42"] == [6]
 
 r = api("/api/rooms", "POST")
 assert r.status_code == 201, r.text
@@ -81,9 +117,9 @@ for step in range(32):
     i=st["turn"]
     view=getseat(tokens[i])
     placed_ids={t["id"] for t in view["placed"].values()}
-    tile=next(t for t in view["my_hand"] if t["id"] not in placed_ids)
-    ring=next(POSITIONS[idx]["ring"] for idx in range(1,37) if idx not in HOME_INDICES and str(idx) not in view["placed"])
-    idx=next(idx for idx in range(1,37) if idx not in HOME_INDICES and str(idx) not in view["placed"] and POSITIONS[idx]["ring"]==ring)
+    tile=next(t for t in view["my_hand"] if t["id"] not in placed_ids and view["legal_targets"].get(str(t["id"])))
+    idx=view["legal_targets"][str(tile["id"])][0]
+    ring=POSITIONS[idx]["ring"]
     if step==0:
         bad=api(path+"/place", "POST", headers={"X-Seat-Token":tokens[(i+1)%4]},data={"index":idx,"tile_id":tile["id"]})
         assert bad.status_code==403,bad.text
@@ -108,4 +144,27 @@ again=getseat(tokens[0])
 assert again["stage"]=="rasy" and again["my_seat"]==0 and again["step"]==0
 assert sum(s["claimed"] for s in again["seats"])==4
 
-print("PASS: room, private options, concurrent claim, 4 faction choices, 32-hex draft, turn locks, persistence, reset")
+# API must enforce rules, not just draw disabled highlights in browser.
+mock_room = api("/api/rooms", "POST").json()["room_id"]
+mock_token = api(f"/api/rooms/{mock_room}/claim", "POST",
+                 data={"seat": 0, "name": "Test API"}).json()["seat_token"]
+with sqlite3.connect(DB_PATH) as db:
+    st = json.loads(db.execute("SELECT state FROM rooms WHERE id = ?", (mock_room,)).fetchone()[0])
+    st.update(stage="mapa", speaker=3, step=1,
+              placed={"1": TILES_BY_ID[41]},
+              hands=[[TILES_BY_ID[42], TILES_BY_ID[46]], [], [], []])
+    db.execute("UPDATE rooms SET state = ? WHERE id = ?",
+               (json.dumps(st, ensure_ascii=False), mock_room))
+base = f"/api/rooms/{mock_room}"
+view = api(base, headers={"X-Seat-Token": mock_token}).json()
+assert view["turn"] == 0
+assert neighbor not in view["legal_targets"]["42"]
+assert neighbor in view["legal_targets"]["46"]
+invalid = api(base + "/place", "POST", headers={"X-Seat-Token": mock_token},
+              data={"tile_id": 42, "index": neighbor})
+assert invalid.status_code == 409, invalid.text
+assert "anomaliami" in invalid.text
+assert api(base + "/place", "POST", headers={"X-Seat-Token": mock_token},
+           data={"tile_id": 46, "index": neighbor}).status_code == 200
+
+print("PASS: galaxy placement rules, forced exception, 32-hex legal draft, room reservations, privacy, turn locks, reset")

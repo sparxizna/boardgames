@@ -51,3 +51,12 @@
 .inspection-heading button {font-size:11px;padding:6px 9px}
 .right .content {max-height:70vh;overflow-y:auto}
 @media (max-width:1100px){.right .content {max-height:none;display:block}}
+/* Walidacja sąsiedztwa z instrukcji: niedozwolone pola w aktywnym pierścieniu */
+.hex.blocked-target { opacity: .43; cursor: not-allowed; }
+.hex.blocked-target .shape { stroke: #e48a91; stroke-dasharray: 4 5; }
+.rules-warning { border-left: 3px solid #e48a91; color: #ffd2d5; }
+
+.board .hex.open.available.actionable .shape { stroke: #5fe0c5; stroke-width: 2.4; fill: #153f43; }
+.board .hex.open.available.blocked-target { cursor: not-allowed; }
+.board .hex.open.available.blocked-target .shape,
+.board .hex.open.available.blocked-target:hover .shape { stroke: #e48a91; stroke-dasharray: 4 5; fill: #302333; }

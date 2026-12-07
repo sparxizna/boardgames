@@ -145,6 +145,71 @@ assert len(HOME_INDICES) == 4
 assert all(POSITIONS[i]["ring"] == 3 for i in HOME_INDICES)
 
 
+# Normalne reguły budowania galaktyki (Living Rules Reference 2.0, s. 5):
+# - pełny pierścień przed przejściem do następnego,
+# - anomalie nie mogą sąsiadować z innymi anomaliami,
+# - tunele tego samego typu nie mogą sąsiadować,
+# - oba ograniczenia są uchylane wyłącznie, gdy nie ma innego ruchu.
+# Sąsiedztwo dotyczy wspólnej krawędzi heksu (współrzędne axial).
+AXIAL_DIRECTIONS = ((1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1))
+POS_INDEX = {(p["q"], p["r"]): i for i, p in enumerate(POSITIONS)}
+NEIGHBORS = tuple(
+    tuple(POS_INDEX[(p["q"] + dq, p["r"] + dr)]
+          for dq, dr in AXIAL_DIRECTIONS
+          if (p["q"] + dq, p["r"] + dr) in POS_INDEX)
+    for p in POSITIONS
+)
+assert len(NEIGHBORS[0]) == 6 and all(
+    i in NEIGHBORS[j] for i, surrounding in enumerate(NEIGHBORS) for j in surrounding
+)
+
+
+def conflicts_at(state: dict[str, Any], tile: dict[str, Any], index: int) -> list[str]:
+    """Wykryj naruszenia reguł sąsiedztwa przy danej próbie dołożenia kafelka."""
+    adjacent = [official_tile(state["placed"][str(neighbor)])
+                for neighbor in NEIGHBORS[index]
+                if str(neighbor) in state["placed"]]
+    failures = []
+    if tile.get("anomalies") and any(t.get("anomalies") for t in adjacent):
+        failures.append("Sąsiedztwo dwóch układów z anomaliami")
+    same_wormholes = set(tile.get("wormholes", [])) & {
+        w for t in adjacent for w in t.get("wormholes", [])
+    }
+    if same_wormholes:
+        failures.append("Sąsiedztwo tuneli tego samego rodzaju: " + ", ".join(sorted(same_wormholes)))
+    return failures
+
+
+def legal_placements(state: dict[str, Any], seat: int) -> tuple[dict[str, list[int]], bool]:
+    """Wyznacz legalne (kafelek, pole) na aktywnym pierścieniu.
+
+    Jeśli choć jedna para z ręki gracza nie łamie żadnego ograniczenia,
+    tylko takie pary wolno zagrać. Gdy nie ma ANI JEDNEGO legalnego ruchu,
+    stosuje się wyjątek 'unless there is no other option' dla sąsiedztwa.
+    Nie udostępniaj wyników innym graczom, bo ujawniłyby ich heksy.
+    """
+    current_ring = first_available_ring(state)
+    if current_ring is None:
+        return {}, False
+    empty = [i for i, p in enumerate(POSITIONS)
+             if p["ring"] == current_ring and i not in HOME_INDICES
+             and str(i) not in state["placed"]]
+    placed_ids = {t["id"] for t in state["placed"].values()}
+    hand = [official_tile(t) for t in state["hands"][seat] if t["id"] not in placed_ids]
+    allowed = {str(t["id"]): [] for t in hand}
+    if not hand or not empty:
+        return allowed, False
+    clean = [(t["id"], idx) for t in hand for idx in empty
+             if not conflicts_at(state, t, idx)]
+    if clean:
+        for tile_id, idx in clean:
+            allowed[str(tile_id)].append(idx)
+        return allowed, False
+    # W danym momencie nie ma już ruchu spełniającego obie reguły.
+    # Wtedy wyjątek z instrukcji pozwala na sąsiedztwo.
+    return {str(t["id"]): empty.copy() for t in hand}, True
+
+
 def sha256(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -337,6 +402,14 @@ def room_state(
         "my_options": state["faction_options"][me] if me is not None else None,
         "my_hand": [official_tile(t) for t in state["hands"][me]] if me is not None else None,
         "is_admin": is_admin,
+        "legal_targets": (legal_placements(state, me)[0]
+                          if state["stage"] == "mapa" and me is not None
+                          and state["step"] < 32 and turn_at(state["speaker"], state["step"]) == me
+                          else {}),
+        "forced_placement": (legal_placements(state, me)[1]
+                             if state["stage"] == "mapa" and me is not None
+                             and state["step"] < 32 and turn_at(state["speaker"], state["step"]) == me
+                             else False),
         "remaining": [
             sum(tile["id"] not in {p["id"] for p in state["placed"].values()} for tile in hand)
             for hand in state["hands"]
@@ -411,6 +484,11 @@ def place(
             raise HTTPException(400, "Nie masz takiego heksu")
         if any(t["id"] == body.tile_id for t in state["placed"].values()):
             raise HTTPException(409, "Ten heks jest już na planszy")
+        allowed, forced = legal_placements(state, seat)
+        if body.index not in allowed.get(str(body.tile_id), []):
+            issues = conflicts_at(state, official_tile(tile), body.index)
+            explanation = "; ".join(issues) if issues else "Nieprawidłowy ruch"
+            raise HTTPException(409, explanation + ". Wybierz inny heks lub pole; wyjątek jest dozwolony tylko gdy nie ma innej możliwości.")
         state["placed"][str(body.index)] = official_tile(tile)
         state["step"] += 1
         if state["step"] == 32:
