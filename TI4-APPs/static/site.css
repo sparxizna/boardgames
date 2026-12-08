@@ -121,3 +121,21 @@
  .history-series-count{font-size:10px}
  .placement-history-controls{width:100%}
 }
+
+/* External, on-demand official tile art (no artwork duplicated in this repository). */
+.tile-hover-preview[hidden],.tile-hover-preview [hidden]{display:none!important}
+.tile-hover-preview{
+  position:fixed;z-index:3000;left:8px;top:8px;pointer-events:none;
+  width:286px;max-width:calc(100vw - 20px);
+  background:#10243a;border:1px solid #6b95b4;border-radius:12px;
+  padding:12px;box-shadow:0 12px 40px #000b,0 0 0 1px #163a52;
+}
+.tile-hover-preview-heading{font-size:13px;font-weight:800;color:#f1f8ff;line-height:1.35;overflow-wrap:anywhere}
+.tile-hover-preview-art{
+  margin:10px auto 8px;min-height:240px;display:grid;place-items:center;
+  border-radius:9px;background:radial-gradient(circle,#25425e 0%,#12283e 60%,#0a1a2c 100%);
+}
+.tile-hover-preview-art img{width:100%;height:auto;max-height:270px;object-fit:contain;display:block}
+.tile-hover-preview-message{padding:18px;text-align:center;color:#b1ccdf;font-size:12px;line-height:1.5}
+.tile-hover-preview-source{font-size:10px;color:#90b0ca;text-align:center;line-height:1.4}
+@media (pointer:coarse){.tile-hover-preview{display:none!important}}

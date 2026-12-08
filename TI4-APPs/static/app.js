@@ -70,6 +70,75 @@
   }
   const positions = [{q:0,r:0,ring:0}, ...ring(1), ...ring(2), ...ring(3)];
 
+  // Read-only hover preview. The art is loaded from an external fan reference
+  // only on hover, never stored in our public repository or in Neon.
+  const tilePreview = $('tilePreview');
+  const tilePreviewImage = $('tilePreviewImage');
+  const tilePreviewLoading = $('tilePreviewLoading');
+  const tilePreviewUnavailable = $('tilePreviewUnavailable');
+  const tilePreviewName = $('tilePreviewName');
+  const tilePreviewSource = $('tilePreviewSource');
+  const tileArtHosts = [
+    'https://keeganw.github.io/ti4/tiles/',
+    'https://raw.githubusercontent.com/KeeganW/ti4/master/public/tiles/',
+  ];
+  let tilePreviewId = null;
+  let tilePreviewHost = 0;
+
+  function moveTilePreview(e) {
+    if (tilePreview.hidden || !e || !Number.isFinite(e.clientX)) return;
+    const w = tilePreview.offsetWidth || 296;
+    const h = tilePreview.offsetHeight || 390;
+    const margin = 10;
+    let x = e.clientX + 20;
+    let y = e.clientY + 18;
+    if (x + w + margin > window.innerWidth) x = e.clientX - w - 20;
+    if (y + h + margin > window.innerHeight) y = e.clientY - h - 18;
+    tilePreview.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - w - margin))}px`;
+    tilePreview.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - h - margin))}px`;
+  }
+
+  function showTilePreview(tile, e) {
+    if (!tile || !Number.isInteger(Number(tile.id))) return;
+    const tileId = Number(tile.id);
+    if (tilePreviewId !== tileId) {
+      tilePreviewId = tileId;
+      tilePreviewHost = 0;
+      tilePreviewName.textContent = `Heks #${tileId} · ${tile.name || ''}`;
+      tilePreviewSource.textContent = 'Grafika oryginalnego kafelka · FFG / Asmodee';
+      tilePreviewImage.alt = `Prawdziwy kafelek #${tileId}: ${tile.name || ''}`;
+      tilePreviewImage.hidden = true;
+      tilePreviewLoading.hidden = false;
+      tilePreviewUnavailable.hidden = true;
+      tilePreviewImage.onload = () => {
+        if (tilePreviewId !== tileId) return;
+        tilePreviewImage.hidden = false;
+        tilePreviewLoading.hidden = true;
+        tilePreviewUnavailable.hidden = true;
+      };
+      tilePreviewImage.onerror = () => {
+        if (tilePreviewId !== tileId) return;
+        if (tilePreviewHost + 1 < tileArtHosts.length) {
+          tilePreviewHost += 1;
+          tilePreviewImage.src = `${tileArtHosts[tilePreviewHost]}ST_${tileId}.webp`;
+          return;
+        }
+        tilePreviewImage.hidden = true;
+        tilePreviewLoading.hidden = true;
+        tilePreviewUnavailable.hidden = false;
+      };
+      tilePreviewImage.src = `${tileArtHosts[0]}ST_${tileId}.webp`;
+    }
+    tilePreview.hidden = false;
+    tilePreview.setAttribute('aria-hidden', 'false');
+    moveTilePreview(e);
+  }
+
+  function hideTilePreview() {
+    tilePreview.hidden = true;
+    tilePreview.setAttribute('aria-hidden', 'true');
+  }
+
   const techLabels = {
     'biotyka': 'Biotyka',
     'cybernetyka': 'Cybernetyka',
@@ -101,7 +170,7 @@
   }
   function tileCardHTML(t, canSelect=false) {
     const selected = selectedTile === t.id;
-    return `<div class="tile ${t.type === 'red' ? 'red' : ''} ${selected ? 'selected' : ''} ${canSelect ? 'selectable' : 'readonly'}" ${canSelect ? `data-tile="${t.id}" role="button" tabindex="0" aria-pressed="${selected}"` : ''}>
+    return `<div class="tile ${t.type === 'red' ? 'red' : ''} ${selected ? 'selected' : ''} ${canSelect ? 'selectable' : 'readonly'}" data-preview-tile="${t.id}" ${canSelect ? `data-tile="${t.id}" role="button" tabindex="0" aria-pressed="${selected}"` : ''}>
       <div class="tile-heading"><span class="thumb">${t.id}</span><span class="tile-title"><b>${escape(t.name)}</b><small>${t.type === 'blue' ? 'Niebieski' : 'Czerwony'} · kafelek nr ${t.id}</small></span>${selected ? '<span class="selected-label">WYBRANY</span>' : ''}</div>
       ${tileDetailsHTML(t,true)}
       <a class="original-tile-link" href="https://ti4rules.com/compendium/systems/${t.id}/"
@@ -181,6 +250,7 @@
   }
 
   function renderRight() {
+    hideTilePreview();
     const me = state.my_seat;
     const stage = state.stage;
     if (stage === 'rasy') {
@@ -233,6 +303,7 @@
   }
 
   function drawBoard() {
+    hideTilePreview();
     const svg = $('board');
     svg.innerHTML = '';
     const size = 47, cx = 350, cy = 319;
@@ -310,6 +381,13 @@
       else { tx('○',pt.y-5,'muted'); tx(`P${p.ring} · ${k}`,pt.y+13,'minor'); }
       if (tile) {
         group.classList.add('inspectable');
+        group.addEventListener('pointerenter', (e) => {
+          if (e.pointerType !== 'touch') showTilePreview(tile, e);
+        });
+        group.addEventListener('pointermove', (e) => {
+          if (e.pointerType !== 'touch') moveTilePreview(e);
+        });
+        group.addEventListener('pointerleave', hideTilePreview);
         if (inspectedIndex===k)group.classList.add('inspected');
         group.addEventListener('click',()=>{inspectedIndex=k;drawBoard();renderHexDetails();});
       } else if (actionable) group.addEventListener('click', () => placeTile(k));
@@ -424,6 +502,29 @@
     } catch(error) { showError(error.message); }
     finally { polling = false; }
   }
+
+  // Delegated events also work when the hand is refreshed after each move.
+  $('rightBody').addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch' || !state) return;
+    const card = e.target.closest('[data-preview-tile]');
+    if (!card || !$('rightBody').contains(card)) return;
+    const id = Number(card.dataset.previewTile);
+    const tile = (state.my_hand || []).find(t => Number(t.id) === id);
+    if (tile) showTilePreview(tile, e);
+  });
+  $('rightBody').addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch') moveTilePreview(e);
+  });
+  $('rightBody').addEventListener('pointerout', (e) => {
+    const card = e.target.closest('[data-preview-tile]');
+    if (!card || (e.relatedTarget && card.contains(e.relatedTarget))) return;
+    hideTilePreview();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideTilePreview();
+  });
+  window.addEventListener('blur', hideTilePreview);
+  window.addEventListener('scroll', hideTilePreview, {passive: true});
 
   $('historyFilter').onchange = (event) => {
     historyFilter = event.target.value;
