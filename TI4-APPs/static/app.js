@@ -339,20 +339,50 @@
     if (filter.value !== historyFilter) { historyFilter = 'all'; filter.value = 'all'; }
 
     const visible = history.filter(e => historyFilter === 'all' || String(e.seat) === historyFilter).slice().reverse();
-    $('historyEntries').innerHTML = visible.length
-      ? visible.map(e => {
-          const notes = [...(e.anomalies || []), ...(e.wormholes || []).map(w => `Tunel ${w}`)].join(' · ');
-          return `<button type="button" class="placement-entry ${e.tile_type === 'red' ? 'is-red' : 'is-blue'}" data-history-index="${e.index}" style="--seat-accent:${colors[e.seat]}">
-            <span class="placement-turn">#${String(e.move).padStart(2, '0')}</span>
-            <span class="placement-entry-main">
-              <span class="placement-person"><span class="placement-seat">G${e.seat + 1}</span> <b>${escape(e.player)}</b></span>
-              <span class="placement-tile"><span class="placement-color-mark"></span> Heks <b>#${e.tile_id}</b> · ${escape(e.tile_name)}</span>
-              <span class="placement-position">Pierścień ${e.ring} · pole ${e.index}${notes ? ' · ' + escape(notes) : ''}</span>
-            </span>
-            <span class="placement-view" aria-hidden="true">⌖</span>
-          </button>`;
-        }).join('')
-      : '<p class="placement-empty">Brak ruchów dla wybranego gracza.</p>';
+    if (visible.length === 0) {
+      $('historyEntries').innerHTML = '<p class="placement-empty">Ten gracz nie położył jeszcze żadnego heksu.</p>';
+      return;
+    }
+
+    // One concise line per move; eight-move cycles are draft series, not game rounds.
+    const series = [];
+    for (const move of visible) {
+      const cycle = Math.floor((move.move - 1) / 8) + 1;
+      if (!series.length || series[series.length - 1].cycle !== cycle) {
+        series.push({ cycle, moves: [] });
+      }
+      series[series.length - 1].moves.push(move);
+    }
+
+    $('historyEntries').innerHTML = series.map(group => {
+      const start = (group.cycle - 1) * 8 + 1;
+      const end = group.cycle * 8;
+      const rows = group.moves.map(e => {
+        const tile = state.placed[e.index] || {};
+        const notes = [...(e.anomalies || []), ...(e.wormholes || []).map(w => `Tunel ${w}`)].join(' · ');
+        return `<button type="button" class="placement-entry ${e.tile_type === 'red' ? 'is-red' : 'is-blue'}" data-history-index="${e.index}" style="--seat-accent:${colors[e.seat]}" aria-label="Ruch ${e.move}: ${escape(e.player)} ułożył heks ${e.tile_id}, ${escape(e.tile_name)}, na pierścieniu ${e.ring}, pole ${e.index}. Pokaż na mapie.">
+          <span class="history-sequence">${String(e.move).padStart(2, '0')}</span>
+          <span class="history-player"><span class="history-seat">G${e.seat + 1}</span><b class="history-player-name">${escape(e.player)}</b></span>
+          <span class="history-tile">
+            <span class="history-tile-color" aria-label="${e.tile_type === 'red' ? 'Czerwony' : 'Niebieski'} heks"></span>
+            <strong>#${e.tile_id}</strong>
+            <span class="history-tile-name">${escape(e.tile_name)}</span>
+            ${notes ? `<span class="history-tile-notes">${escape(notes)}</span>` : ''}
+          </span>
+          <span class="history-values" title="Suma zasobów i wpływów planet w heksie">Z ${tile.resources ?? 0}<span class="history-values-split">/</span> W ${tile.influence ?? 0}</span>
+          <span class="history-location">P${e.ring} <span>·</span> pole ${e.index}</span>
+          <span class="history-jump" aria-hidden="true">⌖</span>
+        </button>`;
+      }).join('');
+      return `<section class="history-series" aria-label="Seria draftu ${group.cycle}">
+        <div class="history-series-heading">
+          <span class="history-series-no">Seria ${group.cycle}</span>
+          <span class="history-series-range">Ruchy ${start}–${end}</span>
+          <span class="history-series-count">${group.moves.length} ${group.moves.length === 1 ? 'ruch' : 'ruchów'}${historyFilter === 'all' ? '' : ' tego gracza'}</span>
+        </div>
+        <div class="history-series-rows">${rows}</div>
+      </section>`;
+    }).join('');
   }
 
   function render() {
