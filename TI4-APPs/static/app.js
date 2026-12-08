@@ -139,6 +139,72 @@
     tilePreview.setAttribute('aria-hidden', 'true');
   }
 
+  // Authentic Polish legendary-planet ability cards pictured in the user's
+  // Prophecy of Kings Polish rulebook, pages 7 and 10; cropped without redrawing.
+  const legendaryCardData = {
+    'Imperialny magazyn broni': {
+      planet: 'Kres Nadziei',
+      file: '/static/cards/imperialny-magazyn-broni.webp',
+      source: 'Proroctwo królów - instrukcja PL, str. 7',
+      text: 'Na końcu swojej tury możesz wyczerpać tę kartę, aby umieścić 1 mecha ze swojej puli posiłków na dowolnej kontrolowanej przez ciebie planecie albo dobrać 1 kartę akcji.',
+      mapLabel: '★ Magazyn broni',
+    },
+    'Atramentowi': {
+      planet: 'Primor',
+      file: '/static/cards/atramentowi.webp',
+      source: 'Proroctwo królów - instrukcja PL, str. 10',
+      text: 'Na końcu swojej tury możesz wyczerpać tę kartę, aby umieścić do 2 jednostek piechoty ze swojej puli posiłków na jednej kontrolowanej przez ciebie planecie.',
+      mapLabel: '★ Atramentowi',
+    },
+  };
+  const abilityPreview = $('abilityPreview');
+  const abilityPreviewImg = $('abilityPreviewImg');
+  const abilityPreviewHeading = $('abilityPreviewHeading');
+  const abilityPreviewDescription = $('abilityPreviewDescription');
+  const abilityPreviewSource = $('abilityPreviewSource');
+  const abilityPreviewMissing = $('abilityPreviewMissing');
+  let activeAbility = null;
+
+  function moveAbilityPreview(e) {
+    if (abilityPreview.hidden || !e || !Number.isFinite(e.clientX)) return;
+    const w = abilityPreview.offsetWidth || 448;
+    const h = abilityPreview.offsetHeight || 390;
+    const m = 10;
+    const x = e.clientX + w + 22 > window.innerWidth ? e.clientX - w - 20 : e.clientX + 20;
+    const y = e.clientY + h + 18 > window.innerHeight ? e.clientY - h - 18 : e.clientY + 18;
+    abilityPreview.style.left = `${Math.max(m, Math.min(x, window.innerWidth - w - m))}px`;
+    abilityPreview.style.top = `${Math.max(m, Math.min(y, window.innerHeight - h - m))}px`;
+  }
+
+  function showAbilityPreview(name, e) {
+    const ability = legendaryCardData[name];
+    if (!ability) return;
+    hideTilePreview();
+    if (activeAbility !== name) {
+      activeAbility = name;
+      abilityPreviewHeading.textContent = `${name} - ${ability.planet}`;
+      abilityPreviewDescription.textContent = ability.text;
+      abilityPreviewSource.textContent = ability.source + ' · zdjęcie oryginalnej karty z instrukcji';
+      abilityPreviewMissing.hidden = true;
+      abilityPreviewImg.hidden = false;
+      abilityPreviewImg.alt = `Oryginalna polska karta zdolności ${name}`;
+      abilityPreviewImg.onerror = () => {
+        if (activeAbility !== name) return;
+        abilityPreviewImg.hidden = true;
+        abilityPreviewMissing.hidden = false;
+      };
+      abilityPreviewImg.src = ability.file;
+    }
+    abilityPreview.hidden = false;
+    abilityPreview.setAttribute('aria-hidden', 'false');
+    moveAbilityPreview(e);
+  }
+
+  function hideAbilityPreview() {
+    abilityPreview.hidden = true;
+    abilityPreview.setAttribute('aria-hidden', 'true');
+  }
+
   const techLabels = {
     'biotyka': 'Biotyka',
     'cybernetyka': 'Cybernetyka',
@@ -148,9 +214,21 @@
   function planetRowHTML(planet) {
     const badges = (planet.specialties || []).map((s) =>
       `<span class="tech tech-${escape(s)}" title="Specjalizacja technologiczna: ${escape(s)}">✦ ${escape(techLabels[s] || s)}</span>`).join('');
+    const ability = planet.legendary ? legendaryCardData[planet.legendary_ability] : null;
+    const legendary = planet.legendary ? '<span class="legendary">★ Legendarna</span>' : '';
+    const abilityInfo = ability ? `<div class="legendary-ability">
+      <div class="legendary-ability-heading">Zdolność legendarnej planety:
+        <button type="button" class="legendary-ability-name" data-legendary-card="${escape(planet.legendary_ability)}"
+          aria-label="Pokaż oryginalną kartę zdolności ${escape(planet.legendary_ability)}"
+        >${escape(planet.legendary_ability)} <span aria-hidden="true">◈</span></button>
+      </div>
+      <p class="legendary-ability-description">${escape(ability.text)}</p>
+      <span class="legendary-ability-hint">Najedź na nazwę zdolności, aby zobaczyć oryginalną polską kartę.</span>
+    </div>` : '';
     return `<div class="planet-row">
       <div class="planet-top"><b>${escape(planet.name)}</b><span class="planet-values"><span title="Zasoby">Z ${planet.resources}</span><span title="Wpływy">W ${planet.influence}</span></span></div>
-      <div class="planet-bottom"><span class="trait">${planet.trait ? `Cecha: ${escape(planet.trait)}` : 'Bez cechy'}</span>${badges}${planet.legendary ? `<span class="legendary" title="Osobna karta zdolności legendarnej planety">★ Legendarna${planet.legendary_ability ? ' - ' + escape(planet.legendary_ability) : ''}</span>` : ''}</div>
+      <div class="planet-bottom"><span class="trait">${planet.trait ? `Cecha: ${escape(planet.trait)}` : 'Bez cechy'}</span>${badges}${legendary}</div>
+      ${abilityInfo}
     </div>`;
   }
   function tileDetailsHTML(t, condensed=false) {
@@ -251,6 +329,7 @@
 
   function renderRight() {
     hideTilePreview();
+    hideAbilityPreview();
     const me = state.my_seat;
     const stage = state.stage;
     if (stage === 'rasy') {
@@ -304,6 +383,7 @@
 
   function drawBoard() {
     hideTilePreview();
+    hideAbilityPreview();
     const svg = $('board');
     svg.innerHTML = '';
     const size = 47, cx = 350, cy = 319;
@@ -338,6 +418,7 @@
         if (css) node.setAttribute('class',css);
         node.textContent = content;
         group.appendChild(node);
+        return node;
       }
       if (k===0) { tx('MECATOL',pt.y-5); tx('REX',pt.y+10); }
       else if (home) {
@@ -373,7 +454,14 @@
         tx(`Z ${tile.resources ?? 0}  /  W ${tile.influence ?? 0}`,pt.y+18,'metric');
         const special=(tile.planets||[]).flatMap(p=>p.specialties||[]);
         const notes=[...(tile.wormholes||[]).map(w=>w==='alfa'?'α':w==='beta'?'β':'γ'),...(special.length?['✦ '+special.join(', ')] : []), ...(tile.legendary?['★']:[])];
-        if (notes.length)tx(notes.join(' ').slice(0,22),pt.y+29,'tech-symbol');
+        const legendaryPlanet = (tile.planets || []).find(p => p.legendary_ability && legendaryCardData[p.legendary_ability]);
+        if (legendaryPlanet) {
+          const label = tx(legendaryCardData[legendaryPlanet.legendary_ability].mapLabel,pt.y+29,'legendary-map-label');
+          label.setAttribute('data-legendary-card', legendaryPlanet.legendary_ability);
+          label.setAttribute('tabindex','0');
+          label.setAttribute('role','button');
+          label.setAttribute('aria-label','Pokaż kartę zdolności '+legendaryPlanet.legendary_ability);
+        } else if (notes.length) tx(notes.join(' ').slice(0,22),pt.y+29,'tech-symbol');
         const tip=document.createElementNS('http://www.w3.org/2000/svg','title');
         tip.textContent=tileTooltip(tile);
         group.appendChild(tip);
@@ -506,6 +594,7 @@
   // Delegated events also work when the hand is refreshed after each move.
   $('rightBody').addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch' || !state) return;
+    if (e.target.closest('[data-legendary-card]')) return;
     const card = e.target.closest('[data-preview-tile]');
     if (!card || !$('rightBody').contains(card)) return;
     const id = Number(card.dataset.previewTile);
@@ -521,11 +610,46 @@
     hideTilePreview();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hideTilePreview();
+    if (e.key === 'Escape') { hideTilePreview(); hideAbilityPreview(); }
   });
-  window.addEventListener('blur', hideTilePreview);
-  window.addEventListener('scroll', hideTilePreview, {passive: true});
+  window.addEventListener('blur', () => { hideTilePreview(); hideAbilityPreview(); });
+  window.addEventListener('scroll', () => { hideTilePreview(); hideAbilityPreview(); }, {passive: true});
 
+  // Event delegation keeps the card preview alive after every room refresh.
+  // It also works for the tiny ability name on the SVG map.
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const trigger = e.target.closest?.('[data-legendary-card]');
+    if (!trigger) return;
+    showAbilityPreview(trigger.getAttribute('data-legendary-card'), e);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!abilityPreview.hidden && e.target.closest?.('[data-legendary-card]')) moveAbilityPreview(e);
+  });
+  document.addEventListener('pointerout', (e) => {
+    const trigger = e.target.closest?.('[data-legendary-card]');
+    if (!trigger || (e.relatedTarget && trigger.contains(e.relatedTarget))) return;
+    hideAbilityPreview();
+  });
+  document.addEventListener('focusin', (e) => {
+    const trigger = e.target.closest?.('[data-legendary-card]');
+    if (!trigger) return;
+    const r = trigger.getBoundingClientRect();
+    showAbilityPreview(trigger.getAttribute('data-legendary-card'), {clientX:r.right,clientY:r.bottom});
+  });
+  document.addEventListener('focusout', (e) => {
+    if (e.target.closest?.('[data-legendary-card]')) hideAbilityPreview();
+  });
+  document.addEventListener('click', (e) => {
+    const trigger = e.target.closest?.('[data-legendary-card]');
+    if (!trigger) return;
+    e.preventDefault();
+    e.stopPropagation();  // A card preview must NEVER select/place a system tile.
+    if (abilityPreview.hidden) {
+      const r = trigger.getBoundingClientRect();
+      showAbilityPreview(trigger.getAttribute('data-legendary-card'), {clientX:r.right,clientY:r.bottom});
+    } else hideAbilityPreview();
+  }, true);
   $('historyFilter').onchange = (event) => {
     historyFilter = event.target.value;
     if (state) renderPlacementHistory();

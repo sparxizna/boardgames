@@ -139,3 +139,23 @@
 .tile-hover-preview-message{padding:18px;text-align:center;color:#b1ccdf;font-size:12px;line-height:1.5}
 .tile-hover-preview-source{font-size:10px;color:#90b0ca;text-align:center;line-height:1.4}
 @media (pointer:coarse){.tile-hover-preview{display:none!important}}
+
+
+/* Legendarny heks - informacja czytelna bez hover i autentyczna karta na hover. */
+.legendary-ability{margin-top:8px;padding:8px 9px;border:1px solid #80613d;background:#242c3a;border-radius:7px;display:grid;gap:6px}
+.legendary-ability-heading{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;color:#edcf98}
+.legendary-ability-name{border:0;background:transparent;color:#ffe1a3;font-size:12px;font-weight:800;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:help;padding:2px 3px;border-radius:4px;line-height:1.35;text-align:left}
+.legendary-ability-name:hover,.legendary-ability-name:focus-visible{background:#63492d;color:#fff4d5;outline:1px solid #d6aa59}
+.legendary-ability-description{margin:0;font-size:11px;line-height:1.5;color:#e0eaf4}
+.legendary-ability-hint{font-size:10px;color:#9eb8c9;line-height:1.35}
+.hex .legendary-map-label{font-size:7.6px;font-weight:800;fill:#ffe0a2;pointer-events:all;cursor:help}
+.hex .legendary-map-label:hover,.hex .legendary-map-label:focus{fill:#fff6d5;text-decoration:underline;outline:none}
+.ability-preview[hidden],.ability-preview [hidden]{display:none!important}
+.ability-preview{position:fixed;z-index:3500;left:8px;top:8px;pointer-events:none;width:440px;max-width:calc(100vw - 20px);padding:13px;border:1px solid #c1a06b;border-radius:12px;background:#111e33;box-shadow:0 12px 40px #000b,0 0 0 1px #68472e}
+.ability-preview-heading{font-size:14px;font-weight:800;color:#ffe6b4;margin-bottom:9px}
+.ability-preview-picture{min-height:180px;display:grid;place-items:center;background:#e6d9bb;border-radius:8px;overflow:hidden}
+.ability-preview-picture img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain}
+.ability-preview-picture span{color:#5d352c;padding:22px;text-align:center}
+.ability-preview-description{font-size:12px;line-height:1.55;color:#e7eef8;margin:10px 0}
+.ability-preview-source{font-size:10px;color:#9cb7d0}
+@media (pointer:coarse){.ability-preview{width:min(420px,calc(100vw - 18px))}}

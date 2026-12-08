@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TI4 - wspólny draft 4 osób bez korytarzy</title>
-  <link rel="stylesheet" href="/static/site.css?v=hex-art-hover-1">
+  <link rel="stylesheet" href="/static/site.css?v=legendary-abilities-1">
 </head>
 <body>
 <div class="wrap">
@@ -107,6 +107,17 @@
   </div>
   <div class="tile-hover-preview-source" id="tilePreviewSource"></div>
 </div>
-<script src="/static/app.js?v=hex-art-hover-1" defer></script>
+
+<!-- Original Polish legendary planet cards cropped from the user's official PoK rulebook. -->
+<div id="abilityPreview" class="ability-preview" role="tooltip" aria-hidden="true" hidden>
+  <div class="ability-preview-heading" id="abilityPreviewHeading"></div>
+  <div class="ability-preview-picture">
+    <img id="abilityPreviewImg" alt="" decoding="async">
+    <span id="abilityPreviewMissing" hidden>Nie udało się załadować grafiki karty.</span>
+  </div>
+  <p class="ability-preview-description" id="abilityPreviewDescription"></p>
+  <div class="ability-preview-source" id="abilityPreviewSource"></div>
+</div>
+<script src="/static/app.js?v=legendary-abilities-1" defer></script>
 </body>
 </html>

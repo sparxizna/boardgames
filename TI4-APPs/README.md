@@ -159,3 +159,24 @@ nadal używa lokalnego SQLite (`TI4_DB_PATH`).
 **Ważne:** istniejące pokoje zapisane w nietrwałej bazie SQLite Render
 nie są automatycznie kopiowane do Neon. Przed przełączeniem wyeksportuj
 ukończoną mapę do JSON. Nowe pokoje będą zapisywane trwale po wdrożeniu.
+
+
+## Karty zdolności legendarnych planet (polska instrukcja)
+
+W widoku planet legendarnych program pokazuje nazwę i polski opis zdolności.
+Najechanie na nazwę zdolności (albo jej skrót na mapie) wyświetla
+oryginalną kartę. W przypadku sterowania klawiaturą działa także focus.
+
+- Kres Nadziei (#66) - Imperialny magazyn broni: 
+  "Proroctwo królów", polska instrukcja, strona 7.
+- Primor (#65) - Atramentowi:
+  "Proroctwo królów", polska instrukcja, strona 10.
+
+Pliki WEBP w `static/cards/` są małymi, oryginalnymi wycinkami
+ilustracji kart z dostarczonego przez użytkownika oficjalnego PDF
+i nie są generowane przez AI. Prawa do ilustracji gry należą do
+Fantasy Flight Games / Asmodee. Nie należy traktować tych plików
+jako ogólnie licencjonowanych zasobów graficznych.
+
+Zmiana obejmuje tylko frontend. Nie zmienia zasad gry, API,
+rezerwacji miejsc, stanu pokojów ani schematu bazy Neon.
