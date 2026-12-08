@@ -63,3 +63,6 @@
 
 .original-tile-link{display:inline-block;margin:9px 0 0;padding:4px 8px;border:1px solid #41698a;border-radius:6px;color:#b9e8ff;font-size:12px;line-height:1.45;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .original-tile-link:hover,.original-tile-link:focus{border-color:#72cce2;background:#143a52;color:#fff}
+
+/* Widoczna anomalia na heksie z planetą (#67 Cormund, #68 Everra). */
+.hex .anomaly-label{font-size:8px;font-weight:700;fill:#ffd59c}

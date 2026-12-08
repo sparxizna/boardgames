@@ -287,6 +287,12 @@
         const label=(tile.planets||[]).map(p=>p.name);
         if (label.length === 0) {
           tx((tile.anomalies||[]).length ? (tile.anomalies[0].length>17?'Anomalia':tile.anomalies[0]) : 'Pusty układ',pt.y-3,'minor');
+        } else if (label.length === 1 && (tile.anomalies || []).length) {
+          // PoK #67 Cormund (szczelina) i #68 Everra (mgławica):
+          // pokaż jednocześnie planetę i anomalię, bez zmieniania danych heksu.
+          const anomalyNames = { 'Szczelina grawitacyjna': 'Szczelina graw.' };
+          tx(label[0].slice(0,15),pt.y-9,'minor');
+          tx((anomalyNames[tile.anomalies[0]] || tile.anomalies[0]).slice(0,18),pt.y+4,'anomaly-label');
         } else if (label.length === 1) {
           tx(label[0].slice(0,15),pt.y-5,'minor');
         } else {
