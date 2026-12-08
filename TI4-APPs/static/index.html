@@ -73,9 +73,26 @@
         <h2 id="rightTitle">Twoje rasy</h2>
         <div class="content" id="rightBody"></div>
         <div class="box-actions"><button id="download" class="primary" disabled>Pobierz układ JSON</button></div>
-        <div class="hint">Zmiany są zapisywane na serwerze (SQLite). Stan pozostałych graczy odświeża się co około 2 sekundy.</div>
+        <div class="hint">Zmiany są zapisywane na serwerze. Stan pozostałych graczy odświeża się co około 2 sekundy.</div>
       </aside>
     </div>
+
+    <section class="card placement-history" id="placementHistory" aria-label="Historia układania heksów" hidden>
+      <div class="placement-history-header">
+        <div>
+          <div class="eyebrow">DZIENNIK GALAKTYKI</div>
+          <h2>Historia układania</h2>
+          <p>Dokładna kolejność wykładania heksów w bieżącym drafcie - przypisana do miejsc graczy.</p>
+        </div>
+        <div class="placement-history-controls">
+          <span class="pill" id="historyCount">0 / 32 ruchów</span>
+          <label for="historyFilter">Pokaż ruchy</label>
+          <select id="historyFilter" aria-label="Filtr historii według gracza"><option value="all">Wszyscy gracze</option></select>
+        </div>
+      </div>
+      <div id="historyEntries" class="placement-history-entries"></div>
+      <div class="placement-history-note">Kliknij wpis, aby wskazać heks na mapie. Historia nie zawiera godzin ruchów i znika po uruchomieniu nowego losowania.</div>
+    </section>
 
     <div class="footer">Samodzielny prototyp, nie oryginalny TI4 Lab. Katalog obejmuje heksy gry podstawowej i Proroctwa królów (bez korytarzy nadprzestrzennych i układów macierzystych). Szczegóły kart zdolności legendarnych planet sprawdzaj w instrukcji. Mechanizm rezerwacji i współdzielonego draftu działa na serwerze; pojedynczy link jest publiczny dla osób, którym go przekażesz. Rezerwacja jest chroniona losowym tokenem przeglądarki, nie kontem użytkownika.</div>
   </div>

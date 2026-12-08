@@ -66,3 +66,30 @@
 
 /* Widoczna anomalia na heksie z planetą (#67 Cormund, #68 Everra). */
 .hex .anomaly-label{font-size:8px;font-weight:700;fill:#ffd59c}
+
+
+/* Read-only placement timeline for the current draft. */
+.placement-history{margin-top:16px;padding:18px 20px}
+.placement-history-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.placement-history-header h2{font-size:19px;margin:3px 0 6px}
+.placement-history-header p{margin:0;color:#a6bfd3;font-size:12px;line-height:1.55}
+.placement-history-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.placement-history-controls label{font-size:11px;color:#a6bfd3}
+.placement-history-controls select{background:#152c43;color:#e3f2ff;border:1px solid #3c617d;border-radius:8px;padding:8px 11px;font-size:12px;max-width:225px}
+.placement-history-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.placement-entry{min-width:0;width:100%;display:flex;gap:12px;align-items:center;text-align:left;background:#12273d;border:1px solid #2d4863;border-left:3px solid var(--seat-accent,#75b7db);border-radius:11px;padding:11px 12px;color:#e4f0fe;cursor:pointer;transition:background .15s,border-color .15s}
+.placement-entry:hover,.placement-entry:focus-visible{background:#1b3750;border-color:#76b9d1;outline:none}
+.placement-turn{font-size:17px;color:#8daeca;font-weight:800;font-variant-numeric:tabular-nums;min-width:38px;flex:none}
+.placement-entry-main{min-width:0;display:grid;gap:5px;flex:1}
+.placement-person{display:flex;align-items:center;gap:7px;font-size:12px}
+.placement-person b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placement-seat{font-size:10px;border-radius:5px;color:#061a26;padding:2px 6px;background:var(--seat-accent,#75b7db);font-weight:850}
+.placement-tile{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.placement-color-mark{display:inline-block;width:8px;height:8px;border-radius:3px;background:#67a8e8;margin-right:4px}
+.placement-entry.is-red .placement-color-mark{background:#e58a97}
+.placement-position{font-size:10px;color:#90b0ca;line-height:1.35}
+.placement-view{font-size:22px;line-height:1;color:#8fc8df;flex:none}
+.placement-history-note{font-size:11px;line-height:1.5;color:#8ea8bd;margin-top:12px}
+.placement-empty{color:#a7becd;font-size:12px;padding:12px 4px}
+@media (max-width:790px){.placement-history-entries{grid-template-columns:1fr}}
+@media (max-width:570px){.placement-history{padding:14px}.placement-history-controls{width:100%;justify-content:space-between}}

@@ -9,12 +9,25 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 os.environ.setdefault("TI4_DB_PATH", os.path.join(tempfile.gettempdir(), "ti4_api_tests.sqlite"))
-from app import POSITIONS, HOME_INDICES, LEGACY_HOME_INDICES, TILE_CATALOG, TILES_BY_ID, NEIGHBORS, conflicts_at, legal_placements, DB_PATH, home_indices_for, generate_state
+from app import POSITIONS, HOME_INDICES, LEGACY_HOME_INDICES, TILE_CATALOG, TILES_BY_ID, NEIGHBORS, conflicts_at, legal_placements, DB_PATH, home_indices_for, generate_state, placement_history
 
 BASE = os.environ.get("TI4_TEST_URL", "http://127.0.0.1:8894")
 
 def api(path, method="GET", headers=None, data=None):
     return requests.request(method, BASE + path, headers=headers, json=data, timeout=7)
+
+# Historię odczytujemy z kolejności dodawania heksów, nie sortujemy pól mapy.
+_demo_state = {
+    "speaker": 1,
+    "seats": [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}],
+    "placed": {"6": TILES_BY_ID[68], "4": TILES_BY_ID[38], "2": TILES_BY_ID[43]},
+}
+_demo_history = placement_history(_demo_state)
+assert [event["index"] for event in _demo_history] == [6, 4, 2]
+assert [event["seat"] for event in _demo_history] == [1, 2, 3]
+assert [event["tile_id"] for event in _demo_history] == [68, 38, 43]
+assert [event["player"] for event in _demo_history] == ["B", "C", "D"]
+assert all(event["ring"] == POSITIONS[event["index"]]["ring"] for event in _demo_history)
 
 # Weryfikacja poprawności i kompletności katalogu mapy.
 assert len(TILE_CATALOG) == 54
@@ -124,6 +137,7 @@ for i in range(4):
 r=api(path+"/start", "POST", headers=admin)
 assert r.status_code==200,r.text
 assert getseat()["stage"] == "mapa"
+assert getseat()["placement_history"] == []
 assert getseat()["home_indices"] == HOME_INDICES
 
 for step in range(32):
@@ -142,11 +156,14 @@ for step in range(32):
         assert bad.status_code==409,bad.text
     good=api(path+"/place", "POST", headers={"X-Seat-Token":tokens[i]},data={"index":idx,"tile_id":tile["id"]})
     assert good.status_code==200,(step,i,good.text)
+    last_move = getseat()["placement_history"][-1]
+    assert (last_move["move"], last_move["seat"], last_move["tile_id"], last_move["index"]) == (step+1, i, tile["id"], idx)
 
 complete=getseat()
 assert complete["stage"]=="done"
 assert complete["step"]==32
 assert len(complete["placed"])==32
+assert len(complete["placement_history"])==32
 assert all("planets" in t and "wormholes" in t for t in complete["placed"].values())
 assert sum(complete["remaining"])==0
 assert api(path+"/place", "POST",headers={"X-Seat-Token":tokens[0]},data={"index":1,"tile_id":19}).status_code==409
@@ -156,6 +173,7 @@ r=api(path+"/reset", "POST",headers=admin)
 assert r.status_code==200,r.text
 again=getseat(tokens[0])
 assert again["stage"]=="rasy" and again["my_seat"]==0 and again["step"]==0
+assert again["placement_history"] == []
 assert sum(s["claimed"] for s in again["seats"])==4
 
 # API must enforce rules, not just draw disabled highlights in browser.

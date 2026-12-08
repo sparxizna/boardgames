@@ -323,6 +323,38 @@
     $('p3').className = 'stage-pill '+(state.stage === 'done'?'active':'');
   }
 
+  let historyFilter = 'all';
+
+  function renderPlacementHistory() {
+    const panel = $('placementHistory');
+    const history = state?.placement_history || [];
+    panel.hidden = state.stage === 'rasy' && history.length === 0;
+    if (panel.hidden) return;
+    $('historyCount').textContent = `${history.length} / 32 ruchów`;
+
+    const filter = $('historyFilter');
+    filter.innerHTML = '<option value="all">Wszyscy gracze</option>'
+      + state.seats.map((s, i) => `<option value="${i}">G${i + 1} · ${escape(s.name)} (${history.filter(e => e.seat === i).length})</option>`).join('');
+    filter.value = historyFilter;
+    if (filter.value !== historyFilter) { historyFilter = 'all'; filter.value = 'all'; }
+
+    const visible = history.filter(e => historyFilter === 'all' || String(e.seat) === historyFilter).slice().reverse();
+    $('historyEntries').innerHTML = visible.length
+      ? visible.map(e => {
+          const notes = [...(e.anomalies || []), ...(e.wormholes || []).map(w => `Tunel ${w}`)].join(' · ');
+          return `<button type="button" class="placement-entry ${e.tile_type === 'red' ? 'is-red' : 'is-blue'}" data-history-index="${e.index}" style="--seat-accent:${colors[e.seat]}">
+            <span class="placement-turn">#${String(e.move).padStart(2, '0')}</span>
+            <span class="placement-entry-main">
+              <span class="placement-person"><span class="placement-seat">G${e.seat + 1}</span> <b>${escape(e.player)}</b></span>
+              <span class="placement-tile"><span class="placement-color-mark"></span> Heks <b>#${e.tile_id}</b> · ${escape(e.tile_name)}</span>
+              <span class="placement-position">Pierścień ${e.ring} · pole ${e.index}${notes ? ' · ' + escape(notes) : ''}</span>
+            </span>
+            <span class="placement-view" aria-hidden="true">⌖</span>
+          </button>`;
+        }).join('')
+      : '<p class="placement-empty">Brak ruchów dla wybranego gracza.</p>';
+  }
+
   function render() {
     if (!state) return;
     $('welcome').hidden = true;
@@ -335,6 +367,7 @@
     renderPlayers();
     drawBoard();
     renderRight();
+    renderPlacementHistory();
   }
 
   async function placeTile(index) {
@@ -362,6 +395,18 @@
     finally { polling = false; }
   }
 
+  $('historyFilter').onchange = (event) => {
+    historyFilter = event.target.value;
+    if (state) renderPlacementHistory();
+  };
+  $('historyEntries').onclick = (event) => {
+    const entry = event.target.closest('[data-history-index]');
+    if (!entry || !state) return;
+    inspectedIndex = Number(entry.dataset.historyIndex);
+    drawBoard();
+    renderHexDetails();
+    $('board').scrollIntoView({behavior: 'smooth', block: 'center'});
+  };
   $('createRoom').onclick = async () => {
     $('createRoom').disabled = true;
     try {

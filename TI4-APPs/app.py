@@ -286,6 +286,31 @@ def turn_at(speaker: int, step: int) -> int:
     return (speaker + (m if m < 4 else 7 - m)) % 4
 
 
+def placement_history(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Read-only timeline for the current draft. Python JSON object insertion
+    order is preserved by json.loads/json.dumps and by our Postgres TEXT column.
+    It cannot prove a person's identity; only the claimed seat that made a move.
+    """
+    moves = []
+    for step, (board_index, tile) in enumerate(state["placed"].items()):
+        seat = turn_at(state["speaker"], step)
+        official = official_tile(tile)
+        index = int(board_index)
+        moves.append({
+            "move": step + 1,
+            "seat": seat,
+            "player": state["seats"][seat]["name"],
+            "index": index,
+            "ring": POSITIONS[index]["ring"],
+            "tile_id": official["id"],
+            "tile_name": official["name"],
+            "tile_type": official["type"],
+            "anomalies": official.get("anomalies", []),
+            "wormholes": official.get("wormholes", []),
+        })
+    return moves
+
+
 def first_available_ring(state: dict[str, Any]) -> int | None:
     for i, pos in enumerate(POSITIONS):
         if i and i not in home_indices_for(state) and str(i) not in state["placed"]:
@@ -362,6 +387,7 @@ def room_state(
             for s in state["seats"]
         ],
         "placed": {k: official_tile(v) for k, v in state["placed"].items()},
+        "placement_history": placement_history(state),
         "my_seat": me,
         "my_options": state["faction_options"][me] if me is not None else None,
         "my_hand": [official_tile(t) for t in state["hands"][me]] if me is not None else None,
