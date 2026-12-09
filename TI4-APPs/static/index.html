@@ -4,30 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TI4 - wspólny draft 4 osób bez korytarzy</title>
-  <link rel="stylesheet" href="/static/site.css?v=real-map-art-1">
+  <link rel="stylesheet" href="/static/site.css?v=table-library-1">
 </head>
 <body>
 <div class="wrap">
   <div class="header">
     <div><div class="eyebrow">NIEZALEŻNY PROTOTYP • TI4 + PROROCTWO KRÓLÓW</div>
       <h1>Draft galaktyki dla 4 graczy</h1>
-      <p class="sub">Wspólny pokój · 3 wylosowane rasy na osobę · 32 heksy · bez korytarzy</p>
+      <p class="sub">Wspólne stoły · losowanie lub wybór ras · 32 heksy · bez korytarzy</p>
     </div>
     <div class="chip"><span class="dot"></span><span id="connState">Połączenie z serwerem</span></div>
   </div>
 
   <div id="errorBanner" class="banner" hidden></div>
 
+  <nav class="table-nav" aria-label="Zarządzanie stołami">
+    <div><button id="toggleTables" aria-controls="tableHistoryPanel" aria-expanded="true">Moje stoły <span id="tablesCount">0</span></button>
+      <a class="nav-button" id="newTableLink" href="/">+ Nowy stół</a></div>
+    <div><button id="saveTable" class="primary" hidden>Zapisz stół</button><span id="saveStatus" class="subheading" aria-live="polite"></span></div>
+  </nav>
+
+  <section id="tableHistoryPanel" class="card table-library" aria-label="Moje zapisane stoły">
+    <div class="table-library-head"><div><h2>Moje stoły</h2><p>Otwórz zapisany stół i kontynuuj od ostatniego ruchu. Historia jest prywatna dla tej przeglądarki.</p></div><button id="refreshTables">Odśwież</button></div>
+    <div id="tableHistoryMessage" class="subheading" role="status"></div>
+    <div id="savedTables" class="saved-table-list"></div>
+  </section>
+
   <section id="welcome" class="newroom">
     <div class="eyebrow">JEDEN LINK DLA CAŁEJ CZWÓRKI</div>
-    <h2>Stwórz pokój draftu</h2>
+    <h2>Nowy stół</h2>
     <p>Każdy gracz rezerwuje swoje miejsce. Nie można wybierać za innych ani podbierać im ras. Stan mapy aktualizuje się na wszystkich urządzeniach.</p>
-    <div class="buttons"><button id="createRoom" class="primary">Utwórz nowy pokój</button></div>
+    <div class="new-table-fields">
+      <label for="newTableName">Nazwa stołu (opcjonalna)</label>
+      <input id="newTableName" maxlength="80" placeholder="np. TI4 - sobota">
+      <label for="newFactionMode">Wybór ras przez graczy</label>
+      <select id="newFactionMode">
+        <option value="random">Losowanie - 3 różne rasy na osobę</option>
+        <option value="free">Swobodny wybór - dowolna wolna rasa</option>
+      </select>
+      <p class="subheading">Tryb ustala organizator podczas tworzenia stołu. Nie można wybierać za innych ani zająć już wybranej rasy.</p>
+    </div>
+    <div class="buttons"><button id="createRoom" class="primary">Utwórz nowy stół</button></div>
+    <p class="subheading">Nowy stół ma osobny link i zapis. Pozostałe stoły pozostają bez zmian.</p>
     <p class="subheading" style="margin-top:18px">Katalog zawiera prawdziwe kafelki z gry podstawowej i Proroctwa królów, wraz z planetami, zasobami, wpływami, cechami i specjalizacjami technologicznymi.</p>
   </section>
 
   <div id="draftUI" hidden>
     <section class="room-tools">
+      <div class="current-table-name"><b id="currentTableName">Stół</b><span id="currentFactionMode" class="subheading"></span></div>
       <b>Pokój <span class="room-id" id="roomLabel"></span></b>
       <input id="invite" aria-label="Link do pokoju" readonly>
       <button id="copyLink">Kopiuj link</button>
@@ -48,11 +72,10 @@
         <div class="content" id="players"></div>
         <div class="box-actions">
           <div class="buttons">
-            <button id="newDraft" hidden>Nowe losowanie</button>
             <button id="startMap" class="primary" disabled hidden>Przejdź do mapy</button>
           </div>
         </div>
-        <div class="hint">Organizator może zwolnić błędnie zajęte miejsce. Przydział 3 ras dla każdego gracza jest niezależny od kolejności dołączania.</div>
+        <div class="hint">Organizator może zwolnić błędnie zajęte miejsce przed rozpoczęciem mapy. Rasy wybierane są według trybu ustalonego przy tworzeniu stołu.</div>
       </aside>
 
       <section class="card">
@@ -91,7 +114,7 @@
         </div>
       </div>
       <div id="historyEntries" class="placement-history-entries"></div>
-      <div class="placement-history-note">Kliknij wpis, aby wskazać heks na mapie. Historia nie zawiera godzin ruchów i znika po uruchomieniu nowego losowania.</div>
+      <div class="placement-history-note">Kliknij wpis, aby wskazać heks na mapie. Historia nie zawiera godzin ruchów i jest zapisana razem z tym stołem.</div>
     </section>
 
     <div class="footer">Samodzielny prototyp, nie oryginalny TI4 Lab. Katalog obejmuje heksy gry podstawowej i Proroctwa królów (bez korytarzy nadprzestrzennych i układów macierzystych). Szczegóły kart zdolności legendarnych planet sprawdzaj w instrukcji. Mechanizm rezerwacji i współdzielonego draftu działa na serwerze; pojedynczy link jest publiczny dla osób, którym go przekażesz. Rezerwacja jest chroniona losowym tokenem przeglądarki, nie kontem użytkownika.</div>
@@ -121,6 +144,6 @@
   <p class="ability-preview-description" id="abilityPreviewDescription"></p>
   <div class="ability-preview-source" id="abilityPreviewSource"></div>
 </div>
-<script src="/static/app.js?v=real-map-art-1" defer></script>
+<script src="/static/app.js?v=table-library-1" defer></script>
 </body>
 </html>
