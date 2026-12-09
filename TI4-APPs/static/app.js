@@ -283,6 +283,13 @@
       const status = s.claimed
         ? (s.choice ? `✓ ${escape(s.choice)}` : 'Czeka na wybór rasy')
         : 'Wolne miejsce';
+      const left = state.remaining_by_color?.[i];
+      const remainingBadges = state.stage !== 'rasy' && left
+        ? `<span class="player-remaining" title="Pozostałe heksy gracza - tylko liczba, bez numerów kafelków">
+            <span class="remaining-pill blue" aria-label="Niebieskich heksów pozostało: ${left.blue}" title="Pozostało ${left.blue} niebieskich heksów"><i></i>${left.blue}</span>
+            <span class="remaining-pill red" aria-label="Czerwonych heksów pozostało: ${left.red}" title="Pozostało ${left.red} czerwonych heksów"><i></i>${left.red}</span>
+          </span>`
+        : '';
       const buttons = [];
       if (!s.claimed && me === null && state.stage === 'rasy') {
         buttons.push(`<button data-claim="${i}" class="primary">Zarezerwuj</button>`);
@@ -293,7 +300,8 @@
       return `<div class="player ${turn ? 'current' : ''} ${mine ? 'owned' : ''}">
         <div class="top">
           <span class="tag" style="background:${colors[i]}">G${i+1}</span>
-          <b>${escape(s.name)}</b>
+          <b class="player-name">${escape(s.name)}</b>
+          ${remainingBadges}
           ${mine ? '<span class="selected-label">TWOJE</span>' : ''}
         </div>
         <div class="choice">${status}</div>

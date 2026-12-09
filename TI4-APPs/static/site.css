@@ -159,3 +159,15 @@
 .ability-preview-description{font-size:12px;line-height:1.55;color:#e7eef8;margin:10px 0}
 .ability-preview-source{font-size:10px;color:#9cb7d0}
 @media (pointer:coarse){.ability-preview{width:min(420px,calc(100vw - 18px))}}
+
+/* Public counters of undisclosed blue/red tiles remaining in each player's hand. */
+.player .top{justify-content:flex-start;flex-wrap:wrap;align-items:center;gap:6px}
+.player .top .player-name{flex:1;min-width:54px;overflow-wrap:anywhere;font-size:13px}
+.player .top .selected-label{margin-left:auto}
+.player-remaining{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.remaining-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:34px;padding:3px 6px;border-radius:6px;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;border:1px solid transparent;line-height:1.2}
+.remaining-pill i{width:7px;height:7px;display:inline-block;border-radius:50%;flex:none}
+.remaining-pill.blue{background:#183c5b;color:#b5dcff;border-color:#376384}
+.remaining-pill.blue i{background:#6ca4e5}
+.remaining-pill.red{background:#442b3b;color:#ffcad1;border-color:#80536a}
+.remaining-pill.red i{background:#e58089}

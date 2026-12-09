@@ -374,6 +374,14 @@ def room_state(
     state, version, admin_hash = json.loads(row[0]), row[1], row[2]
     me = owner_index(state, x_seat_token)
     is_admin = equal_digest(admin_hash, x_admin_token)
+    placed_ids = {t["id"] for t in state["placed"].values()}
+    remaining_by_color = [
+        {
+            "blue": sum(t["type"] == "blue" and t["id"] not in placed_ids for t in hand),
+            "red": sum(t["type"] == "red" and t["id"] not in placed_ids for t in hand),
+        }
+        for hand in state["hands"]
+    ]
     public = {
         "id": room_id,
         "version": version,
@@ -400,10 +408,8 @@ def room_state(
                              if state["stage"] == "mapa" and me is not None
                              and state["step"] < 32 and turn_at(state["speaker"], state["step"]) == me
                              else False),
-        "remaining": [
-            sum(tile["id"] not in {p["id"] for p in state["placed"].values()} for tile in hand)
-            for hand in state["hands"]
-        ],
+        "remaining": [c["blue"] + c["red"] for c in remaining_by_color],
+        "remaining_by_color": remaining_by_color,
     }
     return public
 

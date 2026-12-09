@@ -102,6 +102,8 @@ def getseat(token=None):
 
 assert getseat()["my_options"] is None
 assert getseat()["is_admin"] is False
+assert getseat()["my_hand"] is None
+assert getseat()["remaining_by_color"] == [{"blue": 5, "red": 3} for _ in range(4)]
 
 # Same seat raced from two separate browsers must be granted only once.
 def claim(idx, name):
@@ -128,6 +130,7 @@ for i in range(4):
     my = getseat(tokens[i])
     assert len(my["my_options"]) == 3
     assert len(my["my_hand"]) == 8
+    assert my["remaining_by_color"][i] == {"blue": 5, "red": 3}
     assert sum(t["type"] == "blue" for t in my["my_hand"]) == 5
     assert sum(t["type"] == "red" for t in my["my_hand"]) == 3
     assert all("planets" in t and "resources" in t and "influence" in t for t in my["my_hand"])
@@ -154,8 +157,17 @@ for step in range(32):
         bad_ring=next(j for j in range(1,37) if POSITIONS[j]["ring"]==3 and j not in HOME_INDICES)
         bad=api(path+"/place", "POST", headers={"X-Seat-Token":tokens[i]},data={"index":bad_ring,"tile_id":tile["id"]})
         assert bad.status_code==409,bad.text
+    before_counts = getseat()["remaining_by_color"]
     good=api(path+"/place", "POST", headers={"X-Seat-Token":tokens[i]},data={"index":idx,"tile_id":tile["id"]})
     assert good.status_code==200,(step,i,good.text)
+    after = getseat()
+    after_counts = after["remaining_by_color"]
+    assert len(after_counts) == 4
+    for other in range(4):
+        for color in ("blue", "red"):
+            expected = before_counts[other][color] - int(other == i and tile["type"] == color)
+            assert after_counts[other][color] == expected, (step,i,other,color,expected,after_counts[other][color])
+        assert after["remaining"][other] == sum(after_counts[other].values())
     last_move = getseat()["placement_history"][-1]
     assert (last_move["move"], last_move["seat"], last_move["tile_id"], last_move["index"]) == (step+1, i, tile["id"], idx)
 
@@ -166,6 +178,7 @@ assert len(complete["placed"])==32
 assert len(complete["placement_history"])==32
 assert all("planets" in t and "wormholes" in t for t in complete["placed"].values())
 assert sum(complete["remaining"])==0
+assert complete["remaining_by_color"] == [{"blue": 0, "red": 0} for _ in range(4)]
 assert api(path+"/place", "POST",headers={"X-Seat-Token":tokens[0]},data={"index":1,"tile_id":19}).status_code==409
 
 # Reset must retain reservations but draw fresh factions.
@@ -174,6 +187,7 @@ assert r.status_code==200,r.text
 again=getseat(tokens[0])
 assert again["stage"]=="rasy" and again["my_seat"]==0 and again["step"]==0
 assert again["placement_history"] == []
+assert again["remaining_by_color"] == [{"blue": 5, "red": 3} for _ in range(4)]
 assert sum(s["claimed"] for s in again["seats"])==4
 
 # API must enforce rules, not just draw disabled highlights in browser.
