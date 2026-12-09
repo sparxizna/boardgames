@@ -199,3 +199,34 @@
  .tile-hover-preview-details .inline-ability-art{max-height:100px}
  .inspection-layout{grid-template-columns:1fr}
 }
+
+/* Private multi-table library and independent room creation. */
+.table-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.table-nav>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nav-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #3c5976;border-radius:8px;background:#1a3350;color:#e9f2fb;padding:9px 12px;font-weight:650}
+.nav-button:hover{background:#234568;border-color:#7899ba}
+#tablesCount{display:inline-flex;min-width:20px;justify-content:center;padding:1px 5px;border-radius:5px;background:#11243a;margin-left:5px;font-size:11px;color:#a8e7db}
+.table-library{margin:0 0 18px;padding:17px 19px}
+.table-library-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.table-library-head h2{padding:0;font-size:18px;margin:0 0 3px}
+.table-library-head p{font-size:12px;color:#a6bfd3}
+.saved-table-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:10px}
+.saved-table{display:flex;flex-direction:column;gap:8px;padding:13px;border:1px solid #36566d;background:#11283c;border-radius:9px;color:#e9f2fb;text-decoration:none;min-width:0}
+.saved-table:hover,.saved-table:focus-visible{background:#1b3a4b;border-color:#5fe0c5;outline:none}
+.current-table{border-color:#5fe0c5;background:#163747}
+.saved-table-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.saved-table-top strong{font-size:14px;overflow-wrap:anywhere}
+.saved-table-stage{color:#a7e8d8;background:#1c3c45;border-radius:5px;padding:3px 6px;font-size:10px;white-space:nowrap}
+.saved-table-meta{display:flex;gap:5px 9px;flex-wrap:wrap;font-size:11px;color:#a7bfd5}
+.current-table-label{color:#8ef2dc;font-weight:700}
+.saved-table-players{display:grid;gap:4px;padding-top:7px;border-top:1px solid #29465b;font-size:11px;color:#afc7dc}
+.saved-table-players b{color:#e1edf9}
+.saved-table-open{margin-top:auto;color:#9be8da;font-weight:700;font-size:12px}
+.table-history-empty{padding:10px 0;color:#aec4d5;font-size:12px}
+.new-table-fields{display:grid;gap:8px;margin:15px 0}
+.new-table-fields label{font-size:12px;font-weight:700;color:#c3d6e8}
+.new-table-fields input,.new-table-fields select{width:100%;min-width:0;background:#0d192a;border:1px solid #385778;border-radius:8px;color:#edf6ff;padding:11px;font:inherit}
+.new-table-fields p{margin:0 0 5px}
+.current-table-name{display:grid;gap:3px;min-width:140px}
+.current-table-name b{font-size:15px;overflow-wrap:anywhere}
+@media(max-width:570px){.table-nav{align-items:flex-start}.table-library{padding:13px}.table-nav>div{width:100%}.table-nav .nav-button{flex:1}.saved-table-list{grid-template-columns:1fr}}
