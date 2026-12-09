@@ -8,12 +8,13 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from storage import DB_PATH, DuplicateRoomError, init_db, insert_room, read_room, tx
+from storage import DB_PATH, DuplicateRoomError, init_db, insert_room, read_room, tx, save_room, list_saved_rooms
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse
@@ -230,7 +231,8 @@ def shuffled(seq: list[Any]) -> list[Any]:
     return data
 
 
-def generate_state(old_seats: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def generate_state(old_seats: list[dict[str, Any]] | None = None,
+                   faction_mode: str = "random", table_name: str = "") -> dict[str, Any]:
     factions = shuffled(FACTIONS)
     blue = shuffled(BLUE_TILES)
     red = shuffled(RED_TILES)
@@ -246,7 +248,8 @@ def generate_state(old_seats: list[dict[str, Any]] | None = None) -> dict[str, A
     seats = [{**seat, "choice": None} for seat in seats]
     return {
         "stage": "rasy", "seats": seats, "home_indices": HOME_INDICES.copy(),
-        "faction_options": [factions[i*3:i*3+3] for i in range(4)],
+        "faction_mode": faction_mode, "table_name": table_name,
+        "faction_options": [factions[i*3:i*3+3] for i in range(4)] if faction_mode == "random" else [FACTIONS.copy() for _ in range(4)],
         "speaker": secrets.randbelow(4),
         "hands": hands,
         "placed": {},
@@ -336,6 +339,37 @@ class SeatIn(BaseModel):
     seat: int = Field(ge=0, le=3)
 
 
+
+def faction_mode_for(state: dict[str, Any]) -> str:
+    return state.get("faction_mode", "random")
+
+
+def available_factions(state: dict[str, Any], seat: int) -> list[str]:
+    if faction_mode_for(state) == "free":
+        taken = {s["choice"] for i, s in enumerate(state["seats"]) if i != seat}
+        return [f for f in FACTIONS if f not in taken]
+    return state["faction_options"][seat]
+
+
+def require_library(token: str | None) -> str:
+    if token is None or re.fullmatch(r"[a-f0-9]{64}", token) is None:
+        raise HTTPException(400, "Brak prawidłowego klucza historii stołów")
+    return sha256(token)
+
+
+def table_name_for(state: dict[str, Any], room_id: str) -> str:
+    return state.get("table_name") or f"Stół {room_id}"
+
+
+class CreateRoomIn(BaseModel):
+    table_name: str = Field(default="", max_length=80)
+    faction_mode: Literal["random", "free"] = "random"
+
+
+class SaveRoomIn(BaseModel):
+    label: str = Field(default="", max_length=80)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "tiles": len(TILE_CATALOG), "catalog": "base+pok"}
@@ -348,18 +382,57 @@ def tiles_catalog():
 
 
 @app.post("/api/rooms", status_code=201)
-def create_room():
+def create_room(body: CreateRoomIn | None = None,
+                x_library_token: str | None = Header(default=None)):
+    settings = body if body is not None else CreateRoomIn()
+    library_hash = require_library(x_library_token) if x_library_token is not None else None
     for _ in range(3):
         rid = secrets.token_urlsafe(7)
         admin = secrets.token_urlsafe(32)
+        name = settings.table_name.strip() or f"Stół {rid}"
         try:
             insert_room(
-                rid, time.time(), sha256(admin), json.dumps(generate_state(), ensure_ascii=False)
+                rid, time.time(), sha256(admin),
+                json.dumps(generate_state(faction_mode=settings.faction_mode, table_name=name), ensure_ascii=False),
+                library_hash=library_hash, label=name,
             )
             return {"room_id": rid, "admin_token": admin, "path": f"/r/{rid}"}
         except DuplicateRoomError:
             continue
     raise HTTPException(500, "Nie udało się utworzyć pokoju")
+
+
+@app.get("/api/table-history")
+def table_history(response: Response, x_library_token: str | None = Header(default=None)):
+    response.headers["Cache-Control"] = "no-store"
+    library_hash = require_library(x_library_token)
+    tables = []
+    for rid, created, raw_state, label, saved_at in list_saved_rooms(library_hash):
+        state = json.loads(raw_state)
+        tables.append({
+            "id": rid, "label": label or table_name_for(state, rid),
+            "table_name": table_name_for(state, rid),
+            "faction_mode": faction_mode_for(state),
+            "created": created, "saved_at": saved_at,
+            "stage": state["stage"], "step": state["step"],
+            "seats": [
+                {"name": s["name"], "claimed": bool(s["secret_hash"]), "choice": s["choice"]}
+                for s in state["seats"]
+            ],
+            "speaker": state["speaker"],
+        })
+    return {"tables": tables}
+
+
+@app.post("/api/rooms/{room_id}/save")
+def bookmark_room(room_id: str, body: SaveRoomIn | None = None,
+                  x_library_token: str | None = Header(default=None)):
+    library_hash = require_library(x_library_token)
+    if read_room(room_id) is None:
+        raise HTTPException(404, "Nie ma takiego pokoju")
+    label = body.label.strip() if body is not None else ""
+    save_room(library_hash, room_id, label, time.time())
+    return {"ok": True}
 
 
 @app.get("/api/rooms/{room_id}")
@@ -384,6 +457,8 @@ def room_state(
     ]
     public = {
         "id": room_id,
+        "table_name": table_name_for(state, room_id),
+        "faction_mode": faction_mode_for(state),
         "version": version,
         "stage": state["stage"],
         "speaker": state["speaker"],
@@ -397,7 +472,7 @@ def room_state(
         "placed": {k: official_tile(v) for k, v in state["placed"].items()},
         "placement_history": placement_history(state),
         "my_seat": me,
-        "my_options": state["faction_options"][me] if me is not None else None,
+        "my_options": available_factions(state, me) if me is not None else None,
         "my_hand": [official_tile(t) for t in state["hands"][me]] if me is not None else None,
         "is_admin": is_admin,
         "legal_targets": (legal_placements(state, me)[0]
@@ -440,7 +515,12 @@ def choose_faction(
         seat = require_seat(state, x_seat_token)
         if state["stage"] != "rasy":
             raise HTTPException(409, "Etap wyboru ras został zakończony")
-        if body.faction not in state["faction_options"][seat]:
+        if faction_mode_for(state) == "free":
+            if body.faction not in FACTIONS:
+                raise HTTPException(400, "Nieznana rasa")
+            if body.faction not in available_factions(state, seat):
+                raise HTTPException(409, "Inny gracz już wybrał tę rasę")
+        elif body.faction not in state["faction_options"][seat]:
             raise HTTPException(400, "Ta rasa nie jest w Twoim przydziale")
         state["seats"][seat]["choice"] = body.faction
     return {"ok": True}
@@ -454,6 +534,8 @@ def start_map(room_id: str, x_admin_token: str | None = Header(default=None)):
             raise HTTPException(409, "Draft mapy już się rozpoczął")
         if any(not s["secret_hash"] or not s["choice"] for s in state["seats"]):
             raise HTTPException(409, "Wszyscy czterej gracze muszą zająć miejsce i wybrać rasę")
+        if len({s["choice"] for s in state["seats"]}) != 4:
+            raise HTTPException(409, "Każdy gracz musi wybrać inną rasę")
         state["stage"] = "mapa"
     return {"ok": True}
 
@@ -512,9 +594,8 @@ def release(
 def reset(room_id: str, x_admin_token: str | None = Header(default=None)):
     with tx(room_id) as (state, admin_hash):
         require_admin(admin_hash, x_admin_token)
-        new = generate_state(old_seats=state["seats"])
-        state.clear()
-        state.update(new)
+        # Legacy clients cannot wipe an existing draft; make a separate room instead.
+        raise HTTPException(409, "Utwórz nowy stół. Istniejący stół pozostanie w historii.")
     return {"ok": True}
 
 
