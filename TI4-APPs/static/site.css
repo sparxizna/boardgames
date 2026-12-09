@@ -171,3 +171,31 @@
 .remaining-pill.blue i{background:#6ca4e5}
 .remaining-pill.red{background:#442b3b;color:#ffcad1;border-color:#80536a}
 .remaining-pill.red i{background:#e58089}
+
+/* Authentic artwork; preserve board geometry and original text as a load-failure fallback. */
+.hex .map-art,.hex .art-outline,.hex .art-label{visibility:hidden;pointer-events:none}
+.hex.art-loaded .map-art,.hex.art-loaded .art-outline,.hex.art-loaded .art-label{visibility:visible}
+.hex.art-loaded>text:not(.art-label){display:none}
+.hex .art-outline{fill:none!important}
+.hex .art-label{font-size:9px;fill:#fff;stroke:#071321;stroke-width:3px;paint-order:stroke;stroke-linejoin:round;font-weight:850}
+.hex.inspectable:focus-visible .shape{stroke:#f5d58b;stroke-width:3;outline:none}
+.tile-hover-preview{width:580px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:hidden}
+.tile-hover-preview-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;margin:10px 0}
+.tile-hover-preview-art{margin:0;min-height:0;aspect-ratio:1.15;background:#091523}
+.tile-hover-preview-art img{width:100%;height:auto;max-height:260px}
+.tile-hover-preview-details{min-width:0}
+.tile-hover-preview-details .planet-row{padding:6px 7px}
+.tile-hover-preview-details .tile-data{gap:6px}
+.tile-hover-preview-details .tile-metrics>span{padding:5px 6px}
+.inline-ability-art{display:block;width:100%;height:auto;max-height:190px;object-fit:contain;border-radius:4px}
+.inline-card b{font-size:12px;color:#ffe1a3}
+.inspection-layout{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,1.35fr);gap:14px;align-items:start}
+.inspection-image{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;background:#091523;border-radius:8px}
+@media(max-width:610px){
+ .tile-hover-preview{width:340px}
+ .tile-hover-preview-layout{grid-template-columns:1fr}
+ .tile-hover-preview-art{max-height:150px;aspect-ratio:auto}
+ .tile-hover-preview-art img{max-height:150px}
+ .tile-hover-preview-details .inline-ability-art{max-height:100px}
+ .inspection-layout{grid-template-columns:1fr}
+}
