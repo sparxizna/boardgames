@@ -15,6 +15,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from storage import DB_PATH, DuplicateRoomError, init_db, insert_room, read_room, tx, save_room, list_saved_rooms
+from galaxy import (POSITIONS, LAYOUTS, config_for, home_indices_for, fixed_lanes_for,
+                    draft_indices_for, total_tiles_for, extra_pending, turn_at, turn_for,
+                    first_available_ring, neighbors_for, layout_metadata)
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse
@@ -123,99 +126,53 @@ def official_tile(tile: dict[str, Any]) -> dict[str, Any]:
     return TILES_BY_ID.get(tile.get("id"), tile)
 
 
-# Nowe pokoje: G1-G4 zgodnie z ruchem wskazówek zegara na planszy.
-# Pokoje sprzed poprawki zachowują poprzednie oznaczenia domów.
-LEGACY_HOME_INDICES = [19, 24, 28, 33]
-HOME_INDICES = [19, 33, 28, 24]
-
-
-def home_indices_for(state: dict[str, Any]) -> list[int]:
-    return state.get("home_indices", LEGACY_HOME_INDICES)
-
-
-def make_positions() -> list[dict[str, int]]:
-    positions = [{"q": 0, "r": 0, "ring": 0}]
-    directions = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)]
-    for radius in (1, 2, 3):
-        q, r = -radius, radius
-        for dq, dr in directions:
-            for _ in range(radius):
-                positions.append({"q": q, "r": r, "ring": radius})
-                q += dq
-                r += dr
-    return positions
-
-
-POSITIONS = make_positions()
-assert len(POSITIONS) == 37
-assert len(HOME_INDICES) == 4
-assert all(POSITIONS[i]["ring"] == 3 for i in HOME_INDICES)
-
-
-# Normalne reguły budowania galaktyki (Living Rules Reference 2.0, s. 5):
-# - pełny pierścień przed przejściem do następnego,
-# - anomalie nie mogą sąsiadować z innymi anomaliami,
-# - tunele tego samego typu nie mogą sąsiadować,
-# - oba ograniczenia są uchylane wyłącznie, gdy nie ma innego ruchu.
-# Sąsiedztwo dotyczy wspólnej krawędzi heksu (współrzędne axial).
-AXIAL_DIRECTIONS = ((1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1))
-POS_INDEX = {(p["q"], p["r"]): i for i, p in enumerate(POSITIONS)}
-NEIGHBORS = tuple(
-    tuple(POS_INDEX[(p["q"] + dq, p["r"] + dr)]
-          for dq, dr in AXIAL_DIRECTIONS
-          if (p["q"] + dq, p["r"] + dr) in POS_INDEX)
-    for p in POSITIONS
-)
-assert len(NEIGHBORS[0]) == 6 and all(
-    i in NEIGHBORS[j] for i, surrounding in enumerate(NEIGHBORS) for j in surrounding
-)
+# Placement rules: LRR pp.4-5. Green home tiles are attached last.
+# In new rooms we conservatively also count the Empyrean nebula at its
+# fixed home position as an anomaly. Ordinary home systems are unrestricted.
+# Old saved rooms retain their original validation/geometry.
 
 
 def conflicts_at(state: dict[str, Any], tile: dict[str, Any], index: int) -> list[str]:
-    """Wykryj naruszenia reguł sąsiedztwa przy danej próbie dołożenia kafelka."""
-    adjacent = [official_tile(state["placed"][str(neighbor)])
-                for neighbor in NEIGHBORS[index]
-                if str(neighbor) in state["placed"]]
+    neighbors = neighbors_for(state, index)
+    adjacent = [official_tile(state["placed"][str(n)]) for n in neighbors
+                if str(n) in state["placed"]]
+    if state.get("board_version", 1) >= 2:
+        for i, home in enumerate(home_indices_for(state)):
+            if home in neighbors and state["seats"][i]["choice"] == "Empirianie":
+                adjacent.append({"anomalies": ["Mgławica"], "wormholes": []})
     failures = []
     if tile.get("anomalies") and any(t.get("anomalies") for t in adjacent):
         failures.append("Sąsiedztwo dwóch układów z anomaliami")
-    same_wormholes = set(tile.get("wormholes", [])) & {
-        w for t in adjacent for w in t.get("wormholes", [])
-    }
-    if same_wormholes:
-        failures.append("Sąsiedztwo tuneli tego samego rodzaju: " + ", ".join(sorted(same_wormholes)))
+    same = set(tile.get("wormholes", [])) & {w for t in adjacent for w in t.get("wormholes", [])}
+    if same:
+        failures.append("Sąsiedztwo tuneli tego samego rodzaju: " + ", ".join(sorted(same)))
     return failures
 
 
-def legal_placements(state: dict[str, Any], seat: int) -> tuple[dict[str, list[int]], bool]:
-    """Wyznacz legalne (kafelek, pole) na aktywnym pierścieniu.
-
-    Jeśli choć jedna para z ręki gracza nie łamie żadnego ograniczenia,
-    tylko takie pary wolno zagrać. Gdy nie ma ANI JEDNEGO legalnego ruchu,
-    stosuje się wyjątek 'unless there is no other option' dla sąsiedztwa.
-    Nie udostępniaj wyników innym graczom, bo ujawniłyby ich heksy.
-    """
-    current_ring = first_available_ring(state)
-    if current_ring is None:
-        return {}, False
-    empty = [i for i, p in enumerate(POSITIONS)
-             if p["ring"] == current_ring and i not in home_indices_for(state)
-             and str(i) not in state["placed"]]
+def active_hand(state, seat):
+    if extra_pending(state):
+        return [official_tile(state["extra_tile"])] if seat == state["speaker"] else []
     placed_ids = {t["id"] for t in state["placed"].values()}
-    hand = [official_tile(t) for t in state["hands"][seat] if t["id"] not in placed_ids]
+    return [official_tile(t) for t in state["hands"][seat] if t["id"] not in placed_ids]
+
+
+def legal_placements(state: dict[str, Any], seat: int) -> tuple[dict[str, list[int]], bool]:
+    """The exception is available only if there is no clean tile/field pair."""
+    ring = first_available_ring(state)
+    if ring is None:
+        return {}, False
+    empty = [i for i in draft_indices_for(state) if POSITIONS[i]["ring"] == ring
+             and str(i) not in state["placed"]]
+    hand = active_hand(state, seat)
     allowed = {str(t["id"]): [] for t in hand}
     if not hand or not empty:
         return allowed, False
-    clean = [(t["id"], idx) for t in hand for idx in empty
-             if not conflicts_at(state, t, idx)]
+    clean = [(t["id"], i) for t in hand for i in empty if not conflicts_at(state, t, i)]
     if clean:
-        for tile_id, idx in clean:
-            allowed[str(tile_id)].append(idx)
+        for tile_id, index in clean:
+            allowed[str(tile_id)].append(index)
         return allowed, False
-    # W danym momencie nie ma już ruchu spełniającego obie reguły.
-    # Wtedy wyjątek z instrukcji pozwala na sąsiedztwo.
     return {str(t["id"]): empty.copy() for t in hand}, True
-
 
 def sha256(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -232,30 +189,36 @@ def shuffled(seq: list[Any]) -> list[Any]:
 
 
 def generate_state(old_seats: list[dict[str, Any]] | None = None,
-                   faction_mode: str = "random", table_name: str = "") -> dict[str, Any]:
+                   faction_mode: str = "random", table_name: str = "",
+                   player_count: int = 4, board_layout: str = "standard",
+                   vp_target: int = 10) -> dict[str, Any]:
+    cfg = LAYOUTS.get((player_count, board_layout))
+    if cfg is None:
+        raise HTTPException(422, "Ten wariant mapy nie jest dostępny dla wybranej liczby graczy")
     factions = shuffled(FACTIONS)
-    blue = shuffled(BLUE_TILES)
-    red = shuffled(RED_TILES)
+    blue, red = shuffled(BLUE_TILES), shuffled(RED_TILES)
     hands = []
-    for _ in range(4):
-        hands.append(blue[:5] + red[:3])
-        del blue[:5]
-        del red[:3]
+    for _ in range(player_count):
+        hands.append(blue[:cfg["blue"]] + red[:cfg["red"]])
+        del blue[:cfg["blue"]]
+        del red[:cfg["red"]]
     seats = old_seats if old_seats is not None else [
         {"name": f"Gracz {i+1}", "secret_hash": None, "choice": None}
-        for i in range(4)
+        for i in range(player_count)
     ]
+    if len(seats) != player_count:
+        raise ValueError("Seat count mismatch")
     seats = [{**seat, "choice": None} for seat in seats]
     return {
-        "stage": "rasy", "seats": seats, "home_indices": HOME_INDICES.copy(),
+        "stage": "rasy", "seats": seats, "home_indices": list(cfg["homes"]),
+        "board_version": 2, "board_layout": board_layout, "vp_target": vp_target,
         "faction_mode": faction_mode, "table_name": table_name,
-        "faction_options": [factions[i*3:i*3+3] for i in range(4)] if faction_mode == "random" else [FACTIONS.copy() for _ in range(4)],
-        "speaker": secrets.randbelow(4),
-        "hands": hands,
-        "placed": {},
-        "step": 0,
+        "faction_options": [factions[i*3:i*3+3] for i in range(player_count)]
+                           if faction_mode == "random" else [FACTIONS.copy() for _ in seats],
+        "speaker": secrets.randbelow(player_count), "hands": hands,
+        "extra_tile": red[0] if cfg["extra"] else None,
+        "placed": {}, "step": 0,
     }
-
 
 app = FastAPI(title="TI4 Draft Multiplayer", docs_url=None, redoc_url=None)
 
@@ -284,9 +247,6 @@ def require_admin(admin_hash: str, token: str | None) -> None:
         raise HTTPException(403, "Tylko organizator może wykonać tę operację")
 
 
-def turn_at(speaker: int, step: int) -> int:
-    m = step % 8
-    return (speaker + (m if m < 4 else 7 - m)) % 4
 
 
 def placement_history(state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -296,11 +256,12 @@ def placement_history(state: dict[str, Any]) -> list[dict[str, Any]]:
     """
     moves = []
     for step, (board_index, tile) in enumerate(state["placed"].items()):
-        seat = turn_at(state["speaker"], step)
+        seat = turn_for(state, step)
         official = official_tile(tile)
         index = int(board_index)
         moves.append({
             "move": step + 1,
+            "extra": bool(step == 0 and state.get("extra_tile") is not None),
             "seat": seat,
             "player": state["seats"][seat]["name"],
             "index": index,
@@ -314,15 +275,10 @@ def placement_history(state: dict[str, Any]) -> list[dict[str, Any]]:
     return moves
 
 
-def first_available_ring(state: dict[str, Any]) -> int | None:
-    for i, pos in enumerate(POSITIONS):
-        if i and i not in home_indices_for(state) and str(i) not in state["placed"]:
-            return pos["ring"]
-    return None
 
 
 class ClaimIn(BaseModel):
-    seat: int = Field(ge=0, le=3)
+    seat: int = Field(ge=0, le=5)
     name: str = Field(min_length=1, max_length=32)
 
 
@@ -332,11 +288,11 @@ class FactionIn(BaseModel):
 
 class PlaceIn(BaseModel):
     tile_id: int = Field(ge=1)
-    index: int = Field(ge=1, le=36)
+    index: int = Field(ge=1, le=60)
 
 
 class SeatIn(BaseModel):
-    seat: int = Field(ge=0, le=3)
+    seat: int = Field(ge=0, le=5)
 
 
 
@@ -364,6 +320,9 @@ def table_name_for(state: dict[str, Any], room_id: str) -> str:
 class CreateRoomIn(BaseModel):
     table_name: str = Field(default="", max_length=80)
     faction_mode: Literal["random", "free"] = "random"
+    player_count: int = Field(default=4, ge=3, le=6)
+    board_layout: Literal["standard", "hyperlanes", "large"] = "standard"
+    vp_target: Literal[10, 14] = 10
 
 
 class SaveRoomIn(BaseModel):
@@ -386,6 +345,8 @@ def create_room(body: CreateRoomIn | None = None,
                 x_library_token: str | None = Header(default=None)):
     settings = body if body is not None else CreateRoomIn()
     library_hash = require_library(x_library_token) if x_library_token is not None else None
+    if (settings.player_count, settings.board_layout) not in LAYOUTS:
+        raise HTTPException(422, "Nieprawidłowy wariant mapy dla tej liczby graczy")
     for _ in range(3):
         rid = secrets.token_urlsafe(7)
         admin = secrets.token_urlsafe(32)
@@ -393,7 +354,9 @@ def create_room(body: CreateRoomIn | None = None,
         try:
             insert_room(
                 rid, time.time(), sha256(admin),
-                json.dumps(generate_state(faction_mode=settings.faction_mode, table_name=name), ensure_ascii=False),
+                json.dumps(generate_state(faction_mode=settings.faction_mode, table_name=name,
+                                          player_count=settings.player_count, board_layout=settings.board_layout,
+                                          vp_target=settings.vp_target), ensure_ascii=False),
                 library_hash=library_hash, label=name,
             )
             return {"room_id": rid, "admin_token": admin, "path": f"/r/{rid}"}
@@ -413,6 +376,9 @@ def table_history(response: Response, x_library_token: str | None = Header(defau
             "id": rid, "label": label or table_name_for(state, rid),
             "table_name": table_name_for(state, rid),
             "faction_mode": faction_mode_for(state),
+            "player_count": len(state["seats"]),
+            "board_layout": state.get("board_layout", "standard"),
+            "total_tiles": total_tiles_for(state),
             "created": created, "saved_at": saved_at,
             "stage": state["stage"], "step": state["step"],
             "seats": [
@@ -455,16 +421,22 @@ def room_state(
         }
         for hand in state["hands"]
     ]
+    current = turn_for(state) if state["step"] < total_tiles_for(state) else None
+    can_place = state["stage"] == "mapa" and me is not None and current == me
+    legal, forced = legal_placements(state, me) if can_place else ({}, False)
     public = {
+        **layout_metadata(state),
         "id": room_id,
         "table_name": table_name_for(state, room_id),
         "faction_mode": faction_mode_for(state),
         "version": version,
         "stage": state["stage"],
         "speaker": state["speaker"],
-        "home_indices": home_indices_for(state),
         "step": state["step"],
-        "turn": turn_at(state["speaker"], state["step"]) if state["step"] < 32 else None,
+        "turn": current,
+        "active_ring": first_available_ring(state) if state["stage"] == "mapa" else None,
+        "extra_pending": state["stage"] == "mapa" and extra_pending(state),
+        "extra_tile": official_tile(state["extra_tile"]) if state["stage"] == "mapa" and extra_pending(state) else None,
         "seats": [
             {"name": s["name"], "claimed": bool(s["secret_hash"]), "choice": s["choice"]}
             for s in state["seats"]
@@ -473,16 +445,11 @@ def room_state(
         "placement_history": placement_history(state),
         "my_seat": me,
         "my_options": available_factions(state, me) if me is not None else None,
-        "my_hand": [official_tile(t) for t in state["hands"][me]] if me is not None else None,
+        "my_hand": ([official_tile(t) for t in state["hands"][me]] +
+                    ([official_tile(state["extra_tile"])] if state["stage"] == "mapa" and extra_pending(state) and me == state["speaker"] else [])) if me is not None else None,
         "is_admin": is_admin,
-        "legal_targets": (legal_placements(state, me)[0]
-                          if state["stage"] == "mapa" and me is not None
-                          and state["step"] < 32 and turn_at(state["speaker"], state["step"]) == me
-                          else {}),
-        "forced_placement": (legal_placements(state, me)[1]
-                             if state["stage"] == "mapa" and me is not None
-                             and state["step"] < 32 and turn_at(state["speaker"], state["step"]) == me
-                             else False),
+        "legal_targets": legal,
+        "forced_placement": forced,
         "remaining": [c["blue"] + c["red"] for c in remaining_by_color],
         "remaining_by_color": remaining_by_color,
     }
@@ -498,6 +465,8 @@ def claim(room_id: str, body: ClaimIn):
     with tx(room_id) as (state, admin_hash):
         if state["stage"] != "rasy":
             raise HTTPException(409, "Draft został już rozpoczęty")
+        if body.seat >= len(state["seats"]):
+            raise HTTPException(422, "Nie ma takiego miejsca przy tym stole")
         if state["seats"][body.seat]["secret_hash"]:
             raise HTTPException(409, "To miejsce jest już zarezerwowane")
         state["seats"][body.seat]["name"] = name
@@ -533,8 +502,8 @@ def start_map(room_id: str, x_admin_token: str | None = Header(default=None)):
         if state["stage"] != "rasy":
             raise HTTPException(409, "Draft mapy już się rozpoczął")
         if any(not s["secret_hash"] or not s["choice"] for s in state["seats"]):
-            raise HTTPException(409, "Wszyscy czterej gracze muszą zająć miejsce i wybrać rasę")
-        if len({s["choice"] for s in state["seats"]}) != 4:
+            raise HTTPException(409, "Wszyscy gracze muszą zająć miejsce i wybrać rasę")
+        if len({s["choice"] for s in state["seats"]}) != len(state["seats"]):
             raise HTTPException(409, "Każdy gracz musi wybrać inną rasę")
         state["stage"] = "mapa"
     return {"ok": True}
@@ -548,18 +517,18 @@ def place(
 ):
     with tx(room_id) as (state, admin_hash):
         seat = require_seat(state, x_seat_token)
-        if state["stage"] != "mapa" or state["step"] >= 32:
+        if state["stage"] != "mapa" or state["step"] >= total_tiles_for(state):
             raise HTTPException(409, "Nie trwa etap układania heksów")
-        if turn_at(state["speaker"], state["step"]) != seat:
+        if turn_for(state) != seat:
             raise HTTPException(403, "Teraz ruch ma inny gracz")
-        if body.index in home_indices_for(state) or str(body.index) in state["placed"]:
-            raise HTTPException(409, "To pole jest zajęte")
+        if body.index not in draft_indices_for(state) or str(body.index) in state["placed"]:
+            raise HTTPException(409, "To pole jest zajęte, jest domem/korytarzem lub nie należy do tej mapy")
         ring = first_available_ring(state)
         if ring is None or POSITIONS[body.index]["ring"] != ring:
             raise HTTPException(409, "Wypełnij najpierw wewnętrzny pierścień")
-        tile = next((t for t in state["hands"][seat] if t["id"] == body.tile_id), None)
+        tile = next((t for t in active_hand(state, seat) if t["id"] == body.tile_id), None)
         if tile is None:
-            raise HTTPException(400, "Nie masz takiego heksu")
+            raise HTTPException(400, "Nie masz takiego dostępnego heksu; przy dodatkowym czerwonym heksie najpierw umieść właśnie go")
         if any(t["id"] == body.tile_id for t in state["placed"].values()):
             raise HTTPException(409, "Ten heks jest już na planszy")
         allowed, forced = legal_placements(state, seat)
@@ -569,7 +538,7 @@ def place(
             raise HTTPException(409, explanation + ". Wybierz inny heks lub pole; wyjątek jest dozwolony tylko gdy nie ma innej możliwości.")
         state["placed"][str(body.index)] = official_tile(tile)
         state["step"] += 1
-        if state["step"] == 32:
+        if state["step"] == total_tiles_for(state):
             state["stage"] = "done"
     return {"ok": True}
 
@@ -584,6 +553,8 @@ def release(
         require_admin(admin_hash, x_admin_token)
         if state["stage"] != "rasy":
             raise HTTPException(409, "Nie można zwolnić miejsca po rozpoczęciu mapy")
+        if body.seat >= len(state["seats"]):
+            raise HTTPException(422, "Nie ma takiego miejsca przy tym stole")
         state["seats"][body.seat] = {
             "name": f"Gracz {body.seat+1}", "secret_hash": None, "choice": None
         }
