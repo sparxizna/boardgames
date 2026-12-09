@@ -5,7 +5,7 @@
   const escape = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[c]);
-  const colors = ['#5fe0c5', '#a88dfb', '#ffca78', '#e88799'];
+  const colors = ['#5fe0c5', '#a88dfb', '#ffca78', '#e88799', '#77b4ff', '#a9db75'];
   const roomMatch = location.pathname.match(/^\/r\/([A-Za-z0-9_-]+)$/);
   let roomId = roomMatch ? roomMatch[1] : null;
   let state = null;
@@ -42,6 +42,11 @@
     return data;
   }
   function modeLabel(mode) { return mode==='free'?'Swobodny wybór ras':'Losowanie 3 ras'; }
+  function layoutLabel(layout) {return ({standard:'Standardowa',hyperlanes:'Korytarze nadprzestrzenne',large:'Duża galaktyka'})[layout]||'Standardowa';}
+  function totalTiles(){return state?.total_tiles ?? 32;}
+  function playerCount(){return state?.player_count ?? state?.seats?.length ?? 4;}
+  function ringNow(){return state?.active_ring ?? null;}
+  function positionAt(index){return positions.find(p=>p.index===Number(index));}
   function stageLabel(stage) { return ({rasy:'Wybór ras',mapa:'Budowa galaktyki',done:'Gotowy stół'})[stage] || stage; }
   function renderTableHistory() {
     const list=$('savedTables');
@@ -57,7 +62,7 @@
       const seats=(t.seats||[]).filter(s=>s.claimed).map(s=>`<span><b>${escape(s.name)}</b>${s.choice?' · '+escape(s.choice):' · wybiera rasę'}</span>`).join('');
       return `<a class="saved-table ${current?'current-table':''}" href="/r/${encodeURIComponent(t.id)}">
         <div class="saved-table-top"><strong>${escape(t.label)}</strong><span class="saved-table-stage">${escape(stageLabel(t.stage))}</span></div>
-        <div class="saved-table-meta"><span>${escape(modeLabel(t.faction_mode))}</span><span>${Number(t.step)||0}/32 heksy</span><span>${escape(date)}</span>${current?'<span class="current-table-label">Otwarty</span>':''}</div>
+        <div class="saved-table-meta"><span>${escape(modeLabel(t.faction_mode))}</span><span>${t.player_count||4} graczy · ${layoutLabel(t.board_layout)}</span><span>${Number(t.step)||0}/${t.total_tiles||32} heksy</span><span>${escape(date)}</span>${current?'<span class="current-table-label">Otwarty</span>':''}</div>
         <div class="saved-table-players">${seats||'<span>Brak zarezerwowanych miejsc</span>'}</div>
         <div class="saved-table-open">${current?'Otwórz ponownie':'Otwórz stół'} <span aria-hidden="true">→</span></div>
       </a>`;
@@ -164,7 +169,7 @@
     }
     return out;
   }
-  const positions = [{q:0,r:0,ring:0}, ...ring(1), ...ring(2), ...ring(3)];
+  let positions = [{q:0,r:0,ring:0}, ...ring(1), ...ring(2), ...ring(3)].map((p,index)=>({...p,index}));
 
   // Reference values for home systems and Mecatol; no changes to draft state or placement rules.
   const homeSystemData = [["Federacja Sol",1,[["Jord",4,2]]],["Koalicja Mentaków",2,[["Moll Primus",4,1]]],["Bractwo Yin",3,[["Darien",4,4]]],["Żagwie Muaat",4,[["Muaat",4,1]]],["Arborec",5,[["Nestphar",3,2]]],["L1Z1X",6,[["[0.0.0]",5,0]]],["Winnu",7,[["Winnu",3,4]]],["Nekrowirus",8,[["Mordai II",4,0]]],["Sojusz Naalu",9,[["Maaluuk",2,0],["Druaa",3,1]]],["Baronia Letnev",10,[["Arc Prime",4,0],["Wren Terra",2,1]]],["Klan Saar",11,[["Lisis II",1,0],["Ragh",2,1]]],["Uniwersytety Jol-Nar",12,[["Nar",2,3],["Jol",1,2]]],["Rój Sardakk N'orr",13,[["Tren'lak",1,0],["Quinarra",3,1]]],["Królestwo Xxcha",14,[["Archon Ren",2,3],["Archon Tau",1,1]]],["Plemiona Yssaril",15,[["Retillion",2,3],["Shalloq",1,2]]],["Emirat Hacan",16,[["Arretze",2,0],["Hercant",1,1],["Kamdorn",0,1]]],["Widma z Creussa",17,[]],["Geno-czarownicy Mahactów",52,[["Ixth",3,5]]],["Nomadzi",53,[["Arcturus",4,4]]],["Koteria Vuil’raith",54,[["Acheron",4,0]]],["Tytani Ul",55,[["Elysium",4,1]]],["Empirianie",56,[["The Dark",3,4]]],["Sojusz Naaz-Rokha",57,[["Naazir",2,1],["Rokha",1,2]]],["Konklawa Argentów",58,[["Valk",2,0],["Avar",1,1],["Ylir",0,2]]]];
@@ -209,13 +214,13 @@
  wrapper.setAttribute("clip-path",`url(#${clipId})`);
  const img=document.createElementNS(ns,"image");
  const radius=size*.93,height=Math.sqrt(3)*radius;
- for(const [key,value] of Object.entries({x:pt.x-radius,y:pt.y-height/2,width:2*radius,height,preserveAspectRatio:"xMidYMid meet",transform:`rotate(-30 ${pt.x} ${pt.y})`}))img.setAttribute(key,String(value));
+ for(const [key,value] of Object.entries({x:pt.x-radius,y:pt.y-height/2,width:2*radius,height,preserveAspectRatio:"xMidYMid meet",transform:`rotate(${tile.rotation ?? -30} ${pt.x} ${pt.y})`}))img.setAttribute(key,String(value));
  wrapper.appendChild(img);group.appendChild(wrapper);
  const outline=document.createElementNS(ns,"polygon");
  outline.setAttribute("class","shape art-outline");outline.setAttribute("points",poly.getAttribute("points"));group.appendChild(outline);
  const label=document.createElementNS(ns,"text");
  label.setAttribute("class","art-label");label.setAttribute("x",String(pt.x));label.setAttribute("y",String(pt.y-32));
- label.textContent=homeIndices.includes(index)?`G${homeIndices.indexOf(index)+1} · #${tile.id}`:`#${tile.id}`;group.appendChild(label);
+ label.textContent=homeIndices.includes(index)?`G${homeIndices.indexOf(index)+1} · #${tile.id}${state.trade_goods?.[homeIndices.indexOf(index)]?` +${state.trade_goods[homeIndices.indexOf(index)]} TG`:``}`:`#${tile.id}`;group.appendChild(label);
  attachArtImage(img,tile.id,()=>group.classList.add("art-loaded"),()=>group.classList.remove("art-loaded"));
 }
 
@@ -454,6 +459,8 @@
           <span class="tag" style="background:${colors[i]}">G${i+1}</span>
           <b class="player-name">${escape(s.name)}</b>
           ${remainingBadges}
+          ${state.speaker===i ? '<span class="speaker-tag" title="Speaker">SPEAKER</span>' : ''}
+          ${state.trade_goods?.[i] ? `<span class="tg-tag" title="Rekompensata startowa (po zbudowaniu mapy)">+${state.trade_goods[i]} TG</span>` : ''}
           ${mine ? '<span class="selected-label">TWOJE</span>' : ''}
         </div>
         <div class="choice">${status}</div>
@@ -497,7 +504,7 @@
       if (me === null) {
         $('rightBody').innerHTML = `<p class="headline">Zarezerwuj wolne miejsce po lewej.</p>
           <div class="note">${state.faction_mode==='free'?'Każdy gracz wybiera dowolną wolną rasę z podstawki i Proroctwa królów.':'Każdy gracz otrzymuje 3 różne losowe rasy. Przydział jest prywatny, więc inni nie mogą wybierać za Ciebie.'}</div>
-          <p class="subheading">Wybrane rasy: ${state.seats.filter(s => s.choice).length}/4</p>`;
+          <p class="subheading">Wybrane rasy: ${state.seats.filter(s => s.choice).length}/${playerCount()}</p>`;
       } else {
         const options = state.my_options || [];
         $('rightBody').innerHTML = `<p class="headline">${escape(seatsLabel(me))}: ${state.faction_mode==='free'?'wybierz dowolną wolną rasę.':'wybierz 1 z 3 ras.'}</p>
@@ -505,22 +512,24 @@
           <div class="note">${state.faction_mode==='free'?'Rasy zajęte przez innych graczy znikają z listy. ':''}Wybór możesz zmienić do momentu rozpoczęcia układania mapy.</div>`;
         $('rightBody').querySelectorAll('[data-faction]').forEach((btn) => btn.onclick = () => act('faction', {faction:btn.dataset.faction}));
       }
-      $('boardHint').textContent = `${state.seats.filter(s => s.choice).length}/4 graczy wybrało rasę. Po wyborach organizator uruchomi budowę galaktyki.`;
+      $('boardHint').textContent = `${state.seats.filter(s => s.choice).length}/${playerCount()} graczy wybrało rasę. Po wyborach organizator uruchomi budowę galaktyki.`;
     } else if (stage === 'done') {
       $('rightTitle').textContent = 'Gotowa galaktyka';
-      $('rightBody').innerHTML = `<div class="status"><div class="big">32 / 32</div><p>Wszyscy zakończyli rozmieszczanie heksów.</p></div><div class="note">Kliknij heks na mapie, aby sprawdzić planety, zasoby, wpływy, specjalizacje technologiczne i anomalie. Eksport JSON zawiera również te informacje.</div>`;
-      $('boardHint').textContent = 'Rozmieszczono 32/32 heksy. Najedź na heks, aby zobaczyć oryginalną grafikę i parametry, lub kliknij, aby otworzyć szczegóły.';
+      $('rightBody').innerHTML = `<div class="status"><div class="big">${totalTiles()} / ${totalTiles()}</div><p>Wszyscy zakończyli rozmieszczanie heksów.</p></div><div class="note">Kliknij heks na mapie, aby sprawdzić planety, zasoby, wpływy, specjalizacje technologiczne i anomalie. Eksport JSON zawiera również te informacje.</div>`;
+      $('boardHint').textContent = `Rozmieszczono ${totalTiles()}/${totalTiles()} heksy. Najedź na heks, aby zobaczyć oryginalną grafikę i parametry, lub kliknij, aby otworzyć szczegóły.`;
     } else {
       $('rightTitle').textContent = 'Twój zestaw heksów';
       const turn = state.turn;
       const chosen = Object.values(state.placed).map(x => x.id);
       const myTurn = me !== null && me === turn;
       const hand = (state.my_hand || []).filter(t => !chosen.includes(t.id));
+      const availableHand = state.extra_pending && myTurn ? hand.filter(t=>t.id===state.extra_tile?.id) : hand;
       let message = myTurn
-        ? `<p class="headline">Twój ruch ${state.step+1}/32 - wybierz heks i pole na planszy.</p>`
-        : `<div class="note">Ruch ${state.step+1}/32. Teraz wybiera <b style="color:${colors[turn]}">${escape(turnName())}</b>. Możesz przejrzeć własne heksy.</div>`;
+        ? `<p class="headline">Twój ruch ${state.step+1}/${totalTiles()} - wybierz heks i pole na planszy.</p>`
+        : `<div class="note">Ruch ${state.step+1}/${totalTiles()}. Teraz wybiera <b style="color:${colors[turn]}">${escape(turnName())}</b>. Możesz przejrzeć własne heksy.</div>`;
+      if(state.extra_pending) message+=`<div class="note setup-extra"><b>Dodatkowy czerwony heks #${state.extra_tile?.id}</b> - najpierw Speaker (${escape(seatsLabel(state.speaker))}) umieszcza go obok Mecatol Rex. Nie jest częścią jego zwykłej ręki.</div>`;
       if (me === null) message += '<p class="headline">Rezerwacje zostały zakończone. Możesz oglądać gotowe heksy na mapie.</p>';
-      else message += `<div class="hand-count">Pozostało Ci <b>${state.remaining[me]}</b> heksów (${hand.filter(x=>x.type==='blue').length} niebieskich / ${hand.filter(x=>x.type==='red').length} czerwonych)</div>`;
+      else message += `<div class="hand-count">Pozostało Ci <b>${state.remaining[me]}</b> heksów (${state.remaining_by_color[me].blue} niebieskich / ${state.remaining_by_color[me].red} czerwonych)</div>`;
       const targets = state.legal_targets || {};
       const availableForSelected = selectedTile !== null ? (targets[String(selectedTile)] || []) : [];
       if (myTurn && state.forced_placement) {
@@ -529,14 +538,13 @@
       if (myTurn && selectedTile !== null && availableForSelected.length === 0) {
         message += '<div class="note rules-warning">Wybrany heks nie ma dozwolonego pola. Wybierz inny heks - zasady nie pozwalają tu sąsiadować anomaliom ani tunelom tego samego typu.</div>';
       }
-      $('rightBody').innerHTML = message + hand.map(t=>tileCardHTML(t,myTurn)).join('') + (myTurn ? '<div class="note">Wybierz heks. Na mapie podświetlą się tylko dozwolone pola. Sąsiednie anomalie i tunele tego samego typu są blokowane, o ile istnieje inny ruch.</div>':'');
+      $('rightBody').innerHTML = message + availableHand.map(t=>tileCardHTML(t,myTurn)).join('') + (myTurn ? '<div class="note">Wybierz heks. Na mapie podświetlą się tylko dozwolone pola. Sąsiednie anomalie i tunele tego samego typu są blokowane, o ile istnieje inny ruch.</div>':'');
       $('rightBody').querySelectorAll('[data-tile]').forEach((btn) => {
         function selectThis() {selectedTile=Number(btn.dataset.tile);renderRight();drawBoard();}
         btn.onclick=selectThis;
         btn.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectThis();}};
       });
-      const first = positions.find((p,k) => p.ring > 0 && !homeIndices.includes(k) && !state.placed[k]);
-      $('boardHint').textContent = `Ruch ${state.step+1}/32 · ${turnName()} · aktywny pierścień: ${first?.ring ?? 3}. Najedź na położony heks, aby zobaczyć grafikę i parametry; kliknij, aby otworzyć szczegóły.`;
+      $('boardHint').textContent = `Ruch ${state.step+1}/${totalTiles()} · ${turnName()} · aktywny pierścień: ${ringNow() ?? '-'}. Najedź na położony heks, aby zobaczyć grafikę i parametry; kliknij, aby otworzyć szczegóły.`;
     }
     $('download').disabled = stage !== 'done';
   }
@@ -546,7 +554,7 @@
     hideAbilityPreview();
     const svg = $('board');
     svg.innerHTML = '';
-    const size = 47, cx = 350, cy = 319;
+    const size = state.board_layout==='large' ? 35 : 47, cx = 350, cy = 319;
     function point(q,r) { return {x: cx+Math.sqrt(3)*size*(q+r/2), y:cy+1.5*size*r}; }
     function polygon(x,y) {
       return Array.from({length:6}, (_,k) => {
@@ -554,15 +562,17 @@
         return `${(x+size*.93*Math.cos(a)).toFixed(2)},${(y+size*.93*Math.sin(a)).toFixed(2)}`;
       }).join(' ');
     }
-    const first = positions.find((p,k) => p.ring > 0 && !homeIndices.includes(k) && !state.placed[k]);
-    positions.forEach((p,k) => {
+    const firstRing=ringNow();
+    positions.forEach(p => {
+      const k=p.index;
+      const lane=state.fixed_hyperlanes?.[k];
       const pt = point(p.q,p.r);
       const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       const home = homeIndices.includes(k), homeN = homeIndices.indexOf(k);
       const tile = state.placed[k];
       const displayTile = systemAt(k);
-      const cls = k===0 ? 'center' : home ? 'home' : tile ? tile.type : 'open';
-      const available = state.stage === 'mapa' && first && p.ring === first.ring && !home && !tile;
+      const cls = k===0 ? 'center' : home ? 'home' : lane ? 'hyperlane' : tile ? tile.type : 'open';
+      const available = state.stage === 'mapa' && k!==0 && p.ring === firstRing && !home && !lane && !tile;
       const myTurn = state.turn === state.my_seat && state.my_seat !== null;
       const legalForTile = selectedTile !== null && (state.legal_targets?.[String(selectedTile)] || []).includes(k);
       const actionable = available && myTurn && legalForTile;
@@ -595,6 +605,12 @@
           tx('DOM',pt.y-8); tx(`G${homeN+1}`,pt.y+9);
           tx(faction.split(' ')[0]?.slice(0,10) || 'Macierzysty',pt.y+23,'minor');
         }
+      } else if (lane) {
+        tx(lane.id,pt.y-5);tx('Korytarz',pt.y+10,'minor');
+        addMapArtwork(group,poly,pt,size,k,{id:lane.id,rotation:lane.rotation});
+        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');
+        tip.textContent=`Korytarz ${lane.id} - stały element mapy, nie jest systemem. Nie można umieścić tu heksu ani żetonu pogranicza.`;
+        group.appendChild(tip);
       } else if (tile) {
         tx('#'+tile.id,pt.y-23);
         const label=(tile.planets||[]).map(p=>p.name);
@@ -649,7 +665,7 @@
       else if (blocked) group.addEventListener('click', () => showError('To pole jest niedozwolone dla wybranego heksu. Sprawdź sąsiednie anomalie i tunele lub wybierz inny heks.'));
       svg.appendChild(group);
     });
-    $('boardCount').textContent = `${state.step} / 32 heksów`;
+    $('boardCount').textContent = `${state.step} / ${totalTiles()} heksów`;
     renderHexDetails();
     $('p1').className = 'stage-pill '+(state.stage === 'rasy'?'active':'done');
     $('p2').className = 'stage-pill '+(state.stage === 'mapa'?'active':state.stage === 'done'?'done':'');
@@ -663,7 +679,7 @@
     const history = state?.placement_history || [];
     panel.hidden = state.stage === 'rasy' && history.length === 0;
     if (panel.hidden) return;
-    $('historyCount').textContent = `${history.length} / 32 ruchów`;
+    $('historyCount').textContent = `${history.length} / ${totalTiles()} ruchów`;
 
     const filter = $('historyFilter');
     filter.innerHTML = '<option value="all">Wszyscy gracze</option>'
@@ -680,7 +696,7 @@
     // One concise line per move; eight-move cycles are draft series, not game rounds.
     const series = [];
     for (const move of visible) {
-      const cycle = Math.floor((move.move - 1) / 8) + 1;
+      const cycle = move.extra ? 0 : Math.floor((move.move - 1 - (state.extra_red_count||0)) / (2*playerCount())) + 1;
       if (!series.length || series[series.length - 1].cycle !== cycle) {
         series.push({ cycle, moves: [] });
       }
@@ -688,8 +704,8 @@
     }
 
     $('historyEntries').innerHTML = series.map(group => {
-      const start = (group.cycle - 1) * 8 + 1;
-      const end = group.cycle * 8;
+      const start = group.cycle===0?1:(group.cycle-1)*2*playerCount()+1+(state.extra_red_count||0);
+      const end = group.cycle===0?1:Math.min(totalTiles(),group.cycle*2*playerCount()+(state.extra_red_count||0));
       const rows = group.moves.map(e => {
         const tile = state.placed[e.index] || {};
         const notes = [...(e.anomalies || []), ...(e.wormholes || []).map(w => `Tunel ${w}`)].join(' · ');
@@ -709,7 +725,7 @@
       }).join('');
       return `<section class="history-series" aria-label="Seria draftu ${group.cycle}">
         <div class="history-series-heading">
-          <span class="history-series-no">Seria ${group.cycle}</span>
+          <span class="history-series-no">${group.cycle===0?'Dodatkowy heks Speakera':`Seria ${group.cycle}`}</span>
           <span class="history-series-range">Ruchy ${start}–${end}</span>
           <span class="history-series-count">${group.moves.length} ${group.moves.length === 1 ? 'ruch' : 'ruchów'}${historyFilter === 'all' ? '' : ' tego gracza'}</span>
         </div>
@@ -718,17 +734,48 @@
     }).join('');
   }
 
+
+  function renderSetupChecklist(){
+    const el=$('setupChecklist');
+    el.hidden=state.stage!=='done';
+    if(el.hidden)return;
+    const compensation=state.seats.map((s,i)=>state.trade_goods?.[i]?'<li>'+escape(s.name)+' (G'+(i+1)+') otrzymuje '+state.trade_goods[i]+' TG.</li>':'').filter(Boolean).join('');
+    const frontier=Object.entries(state.placed).filter(([,t])=>!t.planets?.length).map(([,t])=>'#'+t.id);
+    if(state.seats.some(s=>s.choice==='Widma z Creussa'))frontier.push('#17 Brama Creuss');
+    const creuss=state.seats.some(s=>s.choice==='Widma z Creussa');
+    const empyrean=state.seats.some(s=>s.choice==='Empirianie');
+    el.innerHTML=`<h2>Przygotowanie fizycznego stołu · TI4 + Proroctwo królów</h2>
+      <p class="note">LRR 2.0, Complete Setup, str. 4–6 oraz 38.1 (str. 18–19), 44 (str. 20), 100 (str. 37).</p>
+      <ol class="setup-steps">
+      <li><b>Speaker i frakcje:</b> Speaker - ${escape(seatsLabel(state.speaker))}. Każdy bierze komponenty swojej frakcji, kartę frakcji, układ macierzysty, 17 znaczników kontroli, 16 dowodzenia, 1 promissory note, 2 technologie frakcyjne, 3 liderów, mecha i komponenty specjalne. Niewybrane frakcje odłóż do pudełka.</li>
+      <li><b>Kolory i planety:</b> wybierzcie różne kolory; 63 plastikowe jednostki, command sheet, leader sheet, 33 karty technologii, 5 promissory notes na kolor. Połączcie odpowiednie talie z kartami frakcji; agenta, dowódcę i bohatera umieśćcie właściwą stroną startową. Weźcie odkryte karty planet macierzystych.</li>
+      <li><b>Galaktyka:</b> rozłóżcie mapę dokładnie według grafiki, dołączcie systemy macierzyste.${creuss?' Widma z Creussa: #17 w pozycji domowej, #51 poza galaktyką, połączone przez delta.':''} ${state.board_layout==='hyperlanes'?' Korytarze #83A–88A ułóżcie dokładnie z widoczną orientacją.':''}${compensation?'<ul>'+compensation+'</ul>':''}</li>
+      <li><b>Wormhole Nexus:</b> połóżcie #81 poza główną galaktyką, stroną nieaktywną (tylko gamma) do góry; 3 żetony gamma obok.</li>
+      <li><b>Żetony planszy:</b> Custodians na Mecatol Rex; po jednym Frontier Token w każdym systemie bez planet (również anomalie bez planet i Brama Creuss, nigdy korytarze). Heksy: ${frontier.join(', ')||'brak'}. Niewykorzystane frontier odłóżcie, attachment tokens obok mapy.</li>
+      <li><b>Talie i pula:</b> oddzielnie potasujcie Action, Agenda, Stage I, Stage II, Secret Objective, Relic i każdą Exploration. Przygotujcie Trade Goods, Fighter i Infantry; karty planet oraz zdolności planet legendarnych.</li>
+      <li><b>Strategie:</b> 8 odkrytych kart strategii przy Speakerze. W fazie strategii ${playerCount()<=4?'każdy wybiera 2 karty':'każdy wybiera 1 kartę'}.</li>
+      <li><b>Startowe technologie i jednostki:</b> zgodnie z planszetkami frakcji; zastosujcie dodatkowe instrukcje frakcyjne. Command Tokens: 3 Tactic, 3 Fleet, 2 Strategy.</li>
+      <li><b>Cele i VP:</b> każdy losuje 2 Secret Objectives, zachowuje 1, pozostałe wtasujcie. Tor ${state.vp_target?state.vp_target+' VP':'10 lub 14 VP (ustalcie)'}${state.board_layout==='large'?' - instrukcja rekomenduje 14 VP dla dużej galaktyki':''}, znaczniki na 0. Speaker wykłada 5 zakrytych Stage I i 5 zakrytych Stage II, odkrywa pierwsze 2 Stage I.</li>
+      </ol>
+      ${empyrean?'<p class="note">Empirianie: ich homeworld jest mgławicą. W nowych pokojach walidator stosuje ostrożne odczytanie zasady o sąsiedztwie anomalii również do niego.</p>':''}`;
+  }
+
   function render() {
     if (!state) return;
     $('welcome').hidden = true;
     $('draftUI').hidden = false;
     $('roomLabel').textContent = state.id;
     $('currentTableName').textContent = state.table_name || ('Stół '+state.id);
-    $('currentFactionMode').textContent = modeLabel(state.faction_mode);
+    $('currentFactionMode').textContent = `${playerCount()} graczy · ${layoutLabel(state.board_layout)} · ${modeLabel(state.faction_mode)}`;
     $('saveTable').hidden = false;
     $('newTableLink').hidden = false;
-    homeIndices = Array.isArray(state.home_indices) && state.home_indices.length === 4
+    homeIndices = Array.isArray(state.home_indices) && state.home_indices.length === playerCount()
       ? state.home_indices : [19, 24, 28, 33];
+    if(Array.isArray(state.positions))positions=state.positions;
+    $('boardTitle').textContent=`Mapa · ${playerCount()} graczy · ${layoutLabel(state.board_layout)}`;
+    $('boardMeta').innerHTML=`<span>${positions.length} pól razem</span><span>${Object.keys(state.fixed_hyperlanes||{}).length} korytarzy</span><span>${Math.max(...positions.map(p=>p.ring))} pierścienie</span><span>${state.blue_per_player} niebieskich + ${state.red_per_player} czerwonych / gracz${state.extra_red_count?' + 1 czerwony Speakera':''}</span>`;
+    $('legacyWarning').hidden=!(state.board_version===1 && playerCount()===4 && homeIndices.some(i=>i===19||i===28));
+    renderSetupChecklist();
     $('invite').value = `${location.origin}/r/${state.id}`;
     $('connState').textContent = 'Synchronizacja online';
     renderPlayers();
@@ -833,10 +880,27 @@
     renderHexDetails();
     $('board').scrollIntoView({behavior: 'smooth', block: 'center'});
   };
+
+  function updateNewBoardOptions(){
+    const n=Number($('newPlayerCount').value);
+    const select=$('newBoardLayout');
+    const last=select.value;
+    select.innerHTML='<option value="standard">Standardowa · bez korytarzy</option>'+
+      (n===5?'<option value="hyperlanes">5 graczy · z korytarzami (PoK)</option>':'')+
+      (n===6?'<option value="large">6 graczy · duża galaktyka (4 pierścienie)</option>':'');
+    if(Array.from(select.options).some(o=>o.value===last))select.value=last;
+    const spec=n===3?[6,2,24,28]:n===4?[5,3,32,37]:n===5?(select.value==='hyperlanes'?[3,2,25,37]:[4,2,31,37]):select.value==='large'?[6,3,54,61]:[3,2,30,37];
+    $('newBoardSummary').textContent=`${n} graczy · ${spec[0]} niebieskich + ${spec[1]} czerwonych na osobę · ${spec[2]} heksów do ułożenia · ${spec[3]} pól razem.`+(n===5&&select.value==='standard'?' Speaker dokłada 1 dodatkowy czerwony heks; trzy pozycje dostają 2, 4 i 2 TG.':'')+(select.value==='large'?' Instrukcja zaleca 14 VP.':'');
+    if(select.value==='large')$('newVpTarget').value='14';
+  }
+  $('newPlayerCount').onchange=updateNewBoardOptions;
+  $('newBoardLayout').onchange=updateNewBoardOptions;
+  updateNewBoardOptions();
+
   $('createRoom').onclick = async () => {
     $('createRoom').disabled = true;
     try {
-      const r = await libraryApi('/api/rooms','POST',{table_name:$('newTableName').value.trim(),faction_mode:$('newFactionMode').value});
+      const r = await libraryApi('/api/rooms','POST',{table_name:$('newTableName').value.trim(),faction_mode:$('newFactionMode').value,player_count:Number($('newPlayerCount').value),board_layout:$('newBoardLayout').value,vp_target:Number($('newVpTarget').value)});
       localStorage.setItem(`ti4-draft:admin:${r.room_id}`, r.admin_token);
       location.href = r.path;
     } catch (e) { showError(e.message); $('createRoom').disabled = false; }
@@ -857,16 +921,23 @@
   $('download').onclick = () => {
     if (state?.stage !== 'done') return;
     const payload = {
-      type:'TI4_4P_NO_HYPERLANES_MULTIPLAYER_PROTOTYPE',
+      type:'TI4_POK_MULTIPLAYER_DRAFT',
+      playerCount:playerCount(),
+      boardLayout:state.board_layout||'standard',
+      boardVersion:state.board_version||1,
+      vpTarget:state.vp_target,
+      positions,
+      fixedHyperlanes:state.fixed_hyperlanes||{},
+      tradeGoods:state.trade_goods||[],
       tableName: state.table_name || ('Stół '+state.id),
       factionMode: state.faction_mode || 'random',
       placementHistory: state.placement_history || [],
-      players: state.seats.map((s,i)=>({name:s.name,faction:s.choice,homeIndex:homeIndices[i], ...(s.choice === "Widma z Creussa" ? {boardTile:17,homeTile:51,homeOutsideGalaxy:true} : {})})),
+      players: state.seats.map((s,i)=>({name:s.name,faction:s.choice,homeIndex:homeIndices[i], startingTradeGoods:state.trade_goods?.[i]||0, ...(s.choice === "Widma z Creussa" ? {boardTile:17,homeTile:51,homeOutsideGalaxy:true} : {})})),
       speaker: state.seats[state.speaker].name,
       center:'Mecatol Rex',
       wormholeNexus:'Poza galaktyką; strona nieaktywna (tylko tunel gamma)',
       tiles: Object.entries(state.placed).map(([index,t]) => ({
-        index:Number(index), ...positions[Number(index)], ...t,
+        index:Number(index), ...positionAt(index), ...t,
       })),
       frontierTokens: [
         ...Object.entries(state.placed).filter(([,tile]) => !tile.planets?.length).map(([index,tile])=>({position:Number(index),tileId:tile.id})),
@@ -877,7 +948,7 @@
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `TI4_4_graczy_${state.id}.json`;
+    a.download = `TI4_${playerCount()}_graczy_${state.id}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href),1500);
   };
