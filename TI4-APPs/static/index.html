@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TI4 - wspólny draft 4 osób bez korytarzy</title>
-  <link rel="stylesheet" href="/static/site.css?v=remaining-by-color-1">
+  <link rel="stylesheet" href="/static/site.css?v=real-map-art-1">
 </head>
 <body>
 <div class="wrap">
@@ -97,13 +97,16 @@
     <div class="footer">Samodzielny prototyp, nie oryginalny TI4 Lab. Katalog obejmuje heksy gry podstawowej i Proroctwa królów (bez korytarzy nadprzestrzennych i układów macierzystych). Szczegóły kart zdolności legendarnych planet sprawdzaj w instrukcji. Mechanizm rezerwacji i współdzielonego draftu działa na serwerze; pojedynczy link jest publiczny dla osób, którym go przekażesz. Rezerwacja jest chroniona losowym tokenem przeglądarki, nie kontem użytkownika.</div>
   </div>
 </div>
-<!-- Read-only, hover-only reference art. No game state is written. -->
+<!-- Enlarged original tile art and metadata; no game state is written. -->
 <div id="tilePreview" class="tile-hover-preview" role="tooltip" aria-hidden="true" hidden>
   <div class="tile-hover-preview-heading" id="tilePreviewName"></div>
+  <div class="tile-hover-preview-layout">
   <div class="tile-hover-preview-art">
     <img id="tilePreviewImage" alt="" referrerpolicy="no-referrer" decoding="async" hidden>
     <div id="tilePreviewLoading" class="tile-hover-preview-message">Ładowanie oryginalnego heksu…</div>
-    <div id="tilePreviewUnavailable" class="tile-hover-preview-message" hidden>Grafika chwilowo niedostępna - użyj odnośnika „Zobacz prawdziwy heks”.</div>
+    <div id="tilePreviewUnavailable" class="tile-hover-preview-message" hidden>Grafika chwilowo niedostępna. Parametry pozostają widoczne.</div>
+  </div>
+  <div class="tile-hover-preview-details" id="tilePreviewDetails"></div>
   </div>
   <div class="tile-hover-preview-source" id="tilePreviewSource"></div>
 </div>
@@ -118,6 +121,6 @@
   <p class="ability-preview-description" id="abilityPreviewDescription"></p>
   <div class="ability-preview-source" id="abilityPreviewSource"></div>
 </div>
-<script src="/static/app.js?v=remaining-by-color-1" defer></script>
+<script src="/static/app.js?v=real-map-art-1" defer></script>
 </body>
 </html>
