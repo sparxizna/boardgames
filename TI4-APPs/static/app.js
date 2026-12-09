@@ -70,17 +70,70 @@
   }
   const positions = [{q:0,r:0,ring:0}, ...ring(1), ...ring(2), ...ring(3)];
 
-  // Read-only hover preview. The art is loaded from an external fan reference
-  // only on hover, never stored in our public repository or in Neon.
+  // Reference values for home systems and Mecatol; no changes to draft state or placement rules.
+  const homeSystemData = [["Federacja Sol",1,[["Jord",4,2]]],["Koalicja Mentaków",2,[["Moll Primus",4,1]]],["Bractwo Yin",3,[["Darien",4,4]]],["Żagwie Muaat",4,[["Muaat",4,1]]],["Arborec",5,[["Nestphar",3,2]]],["L1Z1X",6,[["[0.0.0]",5,0]]],["Winnu",7,[["Winnu",3,4]]],["Nekrowirus",8,[["Mordai II",4,0]]],["Sojusz Naalu",9,[["Maaluuk",2,0],["Druaa",3,1]]],["Baronia Letnev",10,[["Arc Prime",4,0],["Wren Terra",2,1]]],["Klan Saar",11,[["Lisis II",1,0],["Ragh",2,1]]],["Uniwersytety Jol-Nar",12,[["Nar",2,3],["Jol",1,2]]],["Rój Sardakk N'orr",13,[["Tren'lak",1,0],["Quinarra",3,1]]],["Królestwo Xxcha",14,[["Archon Ren",2,3],["Archon Tau",1,1]]],["Plemiona Yssaril",15,[["Retillion",2,3],["Shalloq",1,2]]],["Emirat Hacan",16,[["Arretze",2,0],["Hercant",1,1],["Kamdorn",0,1]]],["Widma z Creussa",17,[]],["Geno-czarownicy Mahactów",52,[["Ixth",3,5]]],["Nomadzi",53,[["Arcturus",4,4]]],["Koteria Vuil’raith",54,[["Acheron",4,0]]],["Tytani Ul",55,[["Elysium",4,1]]],["Empirianie",56,[["The Dark",3,4]]],["Sojusz Naaz-Rokha",57,[["Naazir",2,1],["Rokha",1,2]]],["Konklawa Argentów",58,[["Valk",2,0],["Avar",1,1],["Ylir",0,2]]]];
+  function makeReferenceSystem(id,rows,type="home"){
+ const planets=rows.map(([name,resources,influence])=>({name,resources,influence,specialties:[],trait:"",legendary:false}));
+ return {id,type,name:planets.map(p=>p.name).join(" / "),planets,resources:planets.reduce((n,p)=>n+p.resources,0),influence:planets.reduce((n,p)=>n+p.influence,0),wormholes:id===17?["delta"]:[],anomalies:id===56?["Mgławica"]:[],set:id>=51?"Proroctwo królów":"podstawka",legendary:false};
+}
+
+  function systemAt(index){
+ if(index===0)return makeReferenceSystem(18,[["Mecatol Rex",1,6]],"center");
+ const seat=homeIndices.indexOf(index);
+ if(seat===-1)return state?.placed?.[index]||null;
+ const faction=state?.seats?.[seat]?.choice;
+ const entry=homeSystemData.find(([name])=>name===faction);
+ if(!entry)return null;
+ const [,id,rows]=entry;
+ const system=makeReferenceSystem(id,rows);
+ system.seatLabel=`G${seat+1} · ${seatsLabel(seat)} · ${faction}`;
+ if(id===17){system.name="Brama Creuss";system.note="Układ macierzysty #51 (Creuss, Z 4 / W 2) leży poza galaktyką, połączony tunelem delta.";}
+ return system;
+}
+
+  function attachArtImage(img,id,onSuccess,onFailure){
+ let host=0,finished=false;
+ function setSource(){const url=`${tileArtHosts[host]}ST_${id}.webp`;if(img.namespaceURI==="http://www.w3.org/2000/svg")img.setAttribute("href",url);else img.src=url;}
+ img.addEventListener("load",()=>{if(!finished){finished=true;onSuccess?.();}});
+ img.addEventListener("error",()=>{if(finished)return;if(++host<tileArtHosts.length)setSource();else{finished=true;onFailure?.();}});
+ setSource();
+}
+
+  function addMapArtwork(group,poly,pt,size,index,tile){
+ const ns="http://www.w3.org/2000/svg";
+ const clip=document.createElementNS(ns,"clipPath");
+ const clipId=`board-art-clip-${index}`;
+ clip.setAttribute("id",clipId);
+ clip.setAttribute("clipPathUnits","userSpaceOnUse");
+ const boundary=document.createElementNS(ns,"polygon");
+ boundary.setAttribute("points",poly.getAttribute("points"));
+ clip.appendChild(boundary);group.appendChild(clip);
+ const wrapper=document.createElementNS(ns,"g");
+ wrapper.setAttribute("class","map-art");
+ wrapper.setAttribute("clip-path",`url(#${clipId})`);
+ const img=document.createElementNS(ns,"image");
+ const radius=size*.93,height=Math.sqrt(3)*radius;
+ for(const [key,value] of Object.entries({x:pt.x-radius,y:pt.y-height/2,width:2*radius,height,preserveAspectRatio:"xMidYMid meet",transform:`rotate(-30 ${pt.x} ${pt.y})`}))img.setAttribute(key,String(value));
+ wrapper.appendChild(img);group.appendChild(wrapper);
+ const outline=document.createElementNS(ns,"polygon");
+ outline.setAttribute("class","shape art-outline");outline.setAttribute("points",poly.getAttribute("points"));group.appendChild(outline);
+ const label=document.createElementNS(ns,"text");
+ label.setAttribute("class","art-label");label.setAttribute("x",String(pt.x));label.setAttribute("y",String(pt.y-32));
+ label.textContent=homeIndices.includes(index)?`G${homeIndices.indexOf(index)+1} · #${tile.id}`:`#${tile.id}`;group.appendChild(label);
+ attachArtImage(img,tile.id,()=>group.classList.add("art-loaded"),()=>group.classList.remove("art-loaded"));
+}
+
+  // Artwork is an external reference, not copied into our repository or stored in Neon.
   const tilePreview = $('tilePreview');
   const tilePreviewImage = $('tilePreviewImage');
   const tilePreviewLoading = $('tilePreviewLoading');
   const tilePreviewUnavailable = $('tilePreviewUnavailable');
   const tilePreviewName = $('tilePreviewName');
   const tilePreviewSource = $('tilePreviewSource');
+  const tilePreviewDetails = $('tilePreviewDetails');
   const tileArtHosts = [
+    'https://raw.githubusercontent.com/KeeganW/ti4/66a152bc98d42fe8dc739107d2f0e96e361ea003/public/tiles/',
     'https://keeganw.github.io/ti4/tiles/',
-    'https://raw.githubusercontent.com/KeeganW/ti4/master/public/tiles/',
   ];
   let tilePreviewId = null;
   let tilePreviewHost = 0;
@@ -104,8 +157,9 @@
     if (tilePreviewId !== tileId) {
       tilePreviewId = tileId;
       tilePreviewHost = 0;
-      tilePreviewName.textContent = `Heks #${tileId} · ${tile.name || ''}`;
-      tilePreviewSource.textContent = 'Grafika oryginalnego kafelka · FFG / Asmodee';
+      tilePreviewName.textContent = `Heks #${tileId} · ${tile.name || ''}${tile.seatLabel ? ' · '+tile.seatLabel : ''}`;
+      tilePreviewDetails.innerHTML = tileDetailsHTML(tile,true,true);
+      tilePreviewSource.textContent = 'Grafika: FFG / Asmodee · katalog KeeganW/ti4';
       tilePreviewImage.alt = `Prawdziwy kafelek #${tileId}: ${tile.name || ''}`;
       tilePreviewImage.hidden = true;
       tilePreviewLoading.hidden = false;
@@ -211,12 +265,12 @@
     'napędy': 'Napędy',
     'wojna': 'Wojna',
   };
-  function planetRowHTML(planet) {
+  function planetRowHTML(planet, inlineCard=false) {
     const badges = (planet.specialties || []).map((s) =>
       `<span class="tech tech-${escape(s)}" title="Specjalizacja technologiczna: ${escape(s)}">✦ ${escape(techLabels[s] || s)}</span>`).join('');
     const ability = planet.legendary ? legendaryCardData[planet.legendary_ability] : null;
     const legendary = planet.legendary ? '<span class="legendary">★ Legendarna</span>' : '';
-    const abilityInfo = ability ? `<div class="legendary-ability">
+    const abilityInfo = ability && inlineCard ? `<div class="legendary-ability inline-card"><b>${escape(planet.legendary_ability)}</b><p class="legendary-ability-description">${escape(ability.text)}</p><img class="inline-ability-art" src="${escape(ability.file)}" alt="Oryginalna karta: ${escape(planet.legendary_ability)}" decoding="async" onerror="this.hidden=true"><span class="tile-origin">${escape(ability.source)}</span></div>` : ability ? `<div class="legendary-ability">
       <div class="legendary-ability-heading">Zdolność legendarnej planety:
         <button type="button" class="legendary-ability-name" data-legendary-card="${escape(planet.legendary_ability)}"
           aria-label="Pokaż oryginalną kartę zdolności ${escape(planet.legendary_ability)}"
@@ -231,9 +285,9 @@
       ${abilityInfo}
     </div>`;
   }
-  function tileDetailsHTML(t, condensed=false) {
+  function tileDetailsHTML(t, condensed=false, inlineCard=false) {
     const planets = (t.planets || []).length
-      ? t.planets.map(planetRowHTML).join('')
+      ? t.planets.map(p=>planetRowHTML(p,inlineCard)).join('')
       : '<div class="planet-empty">Brak planet</div>';
     const tags = [
       ...(t.wormholes || []).map(w => `<span class="feature wormhole">Tunel ${escape(w)}</span>`),
@@ -243,7 +297,8 @@
       <div class="tile-metrics"><span><b>Z ${t.resources ?? 0}</b> <small>Zasoby</small></span><span><b>W ${t.influence ?? 0}</b> <small>Wpływy</small></span></div>
       ${planets}
       ${tags ? `<div class="tile-tags">${tags}</div>` : ''}
-      <div class="tile-origin">${escape(t.set || '')}</div>
+      ${t.note ? `<div class="note">${escape(t.note)}</div>` : ''}
+       <div class="tile-origin">${escape(t.set || '')}</div>
     </div>`;
   }
   function tileCardHTML(t, canSelect=false) {
@@ -263,14 +318,15 @@
     });
     return [`Heks ${t.id}: ${t.name}`, ...planetLines, ...(t.anomalies||[]), ...(t.wormholes||[]).map(w=>'Tunel: '+w)].join('\n');
   }
-  function renderHexDetails() {
-    const el=$('hexDetails');
-    const tile=inspectedIndex===null?null:state?.placed?.[inspectedIndex];
-    if (!tile) {el.hidden=true; el.innerHTML='';return;}
-    el.hidden=false;
-    el.innerHTML=`<div class="inspection-heading"><b>Heks nr ${tile.id}: ${escape(tile.name)}</b><button type="button" id="closeHexDetails" aria-label="Zamknij szczegóły">Zamknij</button></div>${tileDetailsHTML(tile)}<p><a class="original-tile-link" href="https://ti4rules.com/compendium/systems/${tile.id}/" target="_blank" rel="noopener noreferrer">Zobacz autentyczny heks ${tile.id} ↗</a></p>`;
-    $('closeHexDetails').onclick=()=>{inspectedIndex=null;renderHexDetails();drawBoard()};
-  }
+  function renderHexDetails(){
+ const el=$("hexDetails"),tile=inspectedIndex===null?null:systemAt(inspectedIndex);
+ if(!tile){el.hidden=true;el.innerHTML="";return;}
+ el.hidden=false;
+ el.innerHTML=`<div class="inspection-heading"><b>Heks nr ${tile.id}: ${escape(tile.name)}${tile.seatLabel?' · '+escape(tile.seatLabel):''}</b><button type="button" id="closeHexDetails" aria-label="Zamknij szczegóły">Zamknij</button></div><div class="inspection-layout"><div><img id="inspectionImage" class="inspection-image" alt="Oryginalny heks nr ${tile.id}" decoding="async" hidden><div id="inspectionImageUnavailable" class="tile-origin" hidden>Grafika chwilowo niedostępna.</div></div>${tileDetailsHTML(tile,false,true)}</div><p><a class="original-tile-link" href="https://ti4rules.com/compendium/systems/${tile.id}/" target="_blank" rel="noopener noreferrer">Zobacz autentyczny heks ${tile.id} ↗</a></p>`;
+ const img=$("inspectionImage"),missing=$("inspectionImageUnavailable");
+ attachArtImage(img,tile.id,()=>{img.hidden=false;},()=>{missing.hidden=false;});
+ $("closeHexDetails").onclick=()=>{inspectedIndex=null;drawBoard();};
+}
 
   function renderPlayers() {
     const me = state.my_seat;
@@ -357,7 +413,7 @@
     } else if (stage === 'done') {
       $('rightTitle').textContent = 'Gotowa galaktyka';
       $('rightBody').innerHTML = `<div class="status"><div class="big">32 / 32</div><p>Wszyscy zakończyli rozmieszczanie heksów.</p></div><div class="note">Kliknij heks na mapie, aby sprawdzić planety, zasoby, wpływy, specjalizacje technologiczne i anomalie. Eksport JSON zawiera również te informacje.</div>`;
-      $('boardHint').textContent = 'Rozmieszczono 32/32 heksy. Kliknij heks, aby zobaczyć jego planety i wartości.';
+      $('boardHint').textContent = 'Rozmieszczono 32/32 heksy. Najedź na heks, aby zobaczyć oryginalną grafikę i parametry, lub kliknij, aby otworzyć szczegóły.';
     } else {
       $('rightTitle').textContent = 'Twój zestaw heksów';
       const turn = state.turn;
@@ -384,7 +440,7 @@
         btn.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectThis();}};
       });
       const first = positions.find((p,k) => p.ring > 0 && !homeIndices.includes(k) && !state.placed[k]);
-      $('boardHint').textContent = `Ruch ${state.step+1}/32 · ${turnName()} · aktywny pierścień: ${first?.ring ?? 3}. Kliknij już położony heks, aby zobaczyć jego parametry.`;
+      $('boardHint').textContent = `Ruch ${state.step+1}/32 · ${turnName()} · aktywny pierścień: ${first?.ring ?? 3}. Najedź na położony heks, aby zobaczyć grafikę i parametry; kliknij, aby otworzyć szczegóły.`;
     }
     $('download').disabled = stage !== 'done';
   }
@@ -408,6 +464,7 @@
       const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       const home = homeIndices.includes(k), homeN = homeIndices.indexOf(k);
       const tile = state.placed[k];
+      const displayTile = systemAt(k);
       const cls = k===0 ? 'center' : home ? 'home' : tile ? tile.type : 'open';
       const available = state.stage === 'mapa' && first && p.ring === first.ring && !home && !tile;
       const myTurn = state.turn === state.my_seat && state.my_seat !== null;
@@ -475,17 +532,23 @@
         group.appendChild(tip);
       }
       else { tx('○',pt.y-5,'muted'); tx(`P${p.ring} · ${k}`,pt.y+13,'minor'); }
-      if (tile) {
+      if (displayTile) {
+        addMapArtwork(group,poly,pt,size,k,displayTile);
         group.classList.add('inspectable');
-        group.addEventListener('pointerenter', (e) => {
-          if (e.pointerType !== 'touch') showTilePreview(tile, e);
-        });
-        group.addEventListener('pointermove', (e) => {
-          if (e.pointerType !== 'touch') moveTilePreview(e);
-        });
-        group.addEventListener('pointerleave', hideTilePreview);
-        if (inspectedIndex===k)group.classList.add('inspected');
-        group.addEventListener('click',()=>{inspectedIndex=k;drawBoard();renderHexDetails();});
+        group.setAttribute('tabindex','0');
+        group.setAttribute('role','button');
+        group.setAttribute('aria-label',tileTooltip(displayTile)+(displayTile.seatLabel?' · '+displayTile.seatLabel:''));
+        const nativeTitle=group.querySelector('title');
+        if(nativeTitle)nativeTitle.remove();
+        group.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')showTilePreview(displayTile,e);});
+        group.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')moveTilePreview(e);});
+        group.addEventListener('pointerleave',hideTilePreview);
+        group.addEventListener('focus',()=>{const r=group.getBoundingClientRect();showTilePreview(displayTile,{clientX:r.right,clientY:r.top});});
+        group.addEventListener('blur',hideTilePreview);
+        if(inspectedIndex===k)group.classList.add('inspected');
+        const inspect=()=>{inspectedIndex=k;drawBoard();};
+        group.addEventListener('click',inspect);
+        group.addEventListener('keydown',e=>{if(e.target===group&&(e.key==='Enter'||e.key===' ')){e.preventDefault();inspect();}});
       } else if (actionable) group.addEventListener('click', () => placeTile(k));
       else if (blocked) group.addEventListener('click', () => showError('To pole jest niedozwolone dla wybranego heksu. Sprawdź sąsiednie anomalie i tunele lub wybierz inny heks.'));
       svg.appendChild(group);
