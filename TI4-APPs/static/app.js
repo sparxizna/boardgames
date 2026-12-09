@@ -14,6 +14,102 @@
   let polling = false;
   let inspectedIndex = null;
 
+
+  // Private history index: only its random browser key is stored locally.
+  // The actual table state and bookmarks remain in PostgreSQL (SQLite for local runs).
+  const LIBRARY_KEY = 'ti4-draft:table-library-v1';
+  let savedTables = [];
+  let historyBusy = false;
+  function libraryToken() {
+    let token = localStorage.getItem(LIBRARY_KEY);
+    if (!/^[a-f0-9]{64}$/.test(token || '')) {
+      token = Array.from(crypto.getRandomValues(new Uint8Array(32)), x => x.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem(LIBRARY_KEY, token);
+    }
+    return token;
+  }
+  async function libraryApi(endpoint, method='GET', body=null) {
+    const headers = {'X-Library-Token': libraryToken()};
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    const response = await fetch(endpoint, {method, headers, cache:'no-store', ...(body===null?{}:{body:JSON.stringify(body)})});
+    let data;
+    try { data=await response.json(); } catch { data={}; }
+    if (!response.ok) {
+      const error = new Error(typeof data.detail==='string'?data.detail:`Błąd serwera (${response.status})`);
+      error.status=response.status;
+      throw error;
+    }
+    return data;
+  }
+  function modeLabel(mode) { return mode==='free'?'Swobodny wybór ras':'Losowanie 3 ras'; }
+  function stageLabel(stage) { return ({rasy:'Wybór ras',mapa:'Budowa galaktyki',done:'Gotowy stół'})[stage] || stage; }
+  function renderTableHistory() {
+    const list=$('savedTables');
+    $('tablesCount').textContent=String(savedTables.length);
+    $('saveTable').textContent=savedTables.some(t=>t.id===roomId)?'Zapisany stół · zmień nazwę':'Zapisz stół';
+    if (!savedTables.length) {
+      list.innerHTML='<div class="table-history-empty">Nie masz jeszcze zapisanych stołów. Utwórz nowy lub zapisz otwarty stół.</div>';
+      return;
+    }
+    list.innerHTML=savedTables.map(t=>{
+      const current=t.id===roomId;
+      const date=new Date(t.saved_at*1000).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'});
+      const seats=(t.seats||[]).filter(s=>s.claimed).map(s=>`<span><b>${escape(s.name)}</b>${s.choice?' · '+escape(s.choice):' · wybiera rasę'}</span>`).join('');
+      return `<a class="saved-table ${current?'current-table':''}" href="/r/${encodeURIComponent(t.id)}">
+        <div class="saved-table-top"><strong>${escape(t.label)}</strong><span class="saved-table-stage">${escape(stageLabel(t.stage))}</span></div>
+        <div class="saved-table-meta"><span>${escape(modeLabel(t.faction_mode))}</span><span>${Number(t.step)||0}/32 heksy</span><span>${escape(date)}</span>${current?'<span class="current-table-label">Otwarty</span>':''}</div>
+        <div class="saved-table-players">${seats||'<span>Brak zarezerwowanych miejsc</span>'}</div>
+        <div class="saved-table-open">${current?'Otwórz ponownie':'Otwórz stół'} <span aria-hidden="true">→</span></div>
+      </a>`;
+    }).join('');
+  }
+  async function loadTableHistory(importLegacy=false) {
+    if (historyBusy) return;
+    historyBusy=true;
+    $('refreshTables').disabled=true;
+    $('tableHistoryMessage').textContent='Odczyt historii…';
+    try {
+      let result=await libraryApi('/api/table-history');
+      savedTables=result.tables||[];
+      if(importLegacy) {
+        const known=new Set(savedTables.map(t=>t.id));
+        const legacy=new Set();
+        for(let i=0;i<localStorage.length;i++) {
+          const key=localStorage.key(i)||'';
+          const match=key.match(/^ti4-draft:(?:admin|seat):([A-Za-z0-9_-]+)$/);
+          if(match && !known.has(match[1])) legacy.add(match[1]);
+        }
+        let imported=false, failed=false;
+        for(const id of legacy) {
+          try { await libraryApi('/api/rooms/'+encodeURIComponent(id)+'/save','POST',{}); imported=true; }
+          catch(error) { if(error.status!==404) failed=true; }
+        }
+        if(imported) savedTables=(await libraryApi('/api/table-history')).tables||[];
+        if(failed) $('tableHistoryMessage').textContent='Nie wszystkie starsze stoły udało się dodać. Odśwież historię.';
+        else $('tableHistoryMessage').textContent='';
+      } else $('tableHistoryMessage').textContent='';
+      renderTableHistory();
+    } catch(error) { $('tableHistoryMessage').textContent='Nie udało się odczytać historii: '+error.message; }
+    finally { historyBusy=false; $('refreshTables').disabled=false; }
+  }
+  async function saveCurrentTable() {
+    if(!state||!roomId)return;
+    const existing=savedTables.find(t=>t.id===roomId);
+    const label=window.prompt('Nazwa stołu w Twojej historii:',existing?.label||state.table_name||('Stół '+roomId));
+    if(label===null)return;
+    const button=$('saveTable');
+    button.disabled=true;
+    try {
+      await libraryApi('/api/rooms/'+encodeURIComponent(roomId)+'/save','POST',{label:label.trim().slice(0,80)});
+      $('tableHistoryMessage').textContent='Stół zapisany. Mapa, gracze i historia ruchów pozostają na serwerze.';
+      // Load directly instead of racing a background history refresh.
+      savedTables=(await libraryApi('/api/table-history')).tables||[];
+      renderTableHistory();
+      $('saveStatus').textContent='Zapisano w Moich stołach.';
+    } catch(error) { showError(error.message); }
+    finally {button.disabled=false;}
+  }
+
   function seatKey() { return `ti4-draft:seat:${roomId}`; }
   function adminKey() { return `ti4-draft:admin:${roomId}`; }
   function headerTokens() {
@@ -375,6 +471,7 @@
         localStorage.setItem('ti4-draft:last-name', name);
         clearError();
         await refresh(true);
+        void loadTableHistory(true);
       } catch (error) { showError(error.message); }
     });
     $('players').querySelectorAll('[data-release]').forEach((btn) => btn.onclick = async () => {
@@ -382,7 +479,6 @@
       if (!confirm(`Zwolnić miejsce gracza ${seatsLabel(i)}?`)) return;
       await act('release', {seat:i});
     });
-    $('newDraft').hidden = !state.is_admin;
     $('startMap').hidden = !state.is_admin;
     const ready = state.stage === 'rasy' && state.seats.every((seat) => seat.claimed && seat.choice);
     $('startMap').disabled = !ready;
@@ -400,13 +496,13 @@
       $('rightTitle').textContent = 'Wybór rasy';
       if (me === null) {
         $('rightBody').innerHTML = `<p class="headline">Zarezerwuj wolne miejsce po lewej.</p>
-          <div class="note">Każdy gracz otrzymuje 3 różne losowe rasy. Przydział jest prywatny, więc inni nie mogą wybierać za Ciebie.</div>
+          <div class="note">${state.faction_mode==='free'?'Każdy gracz wybiera dowolną wolną rasę z podstawki i Proroctwa królów.':'Każdy gracz otrzymuje 3 różne losowe rasy. Przydział jest prywatny, więc inni nie mogą wybierać za Ciebie.'}</div>
           <p class="subheading">Wybrane rasy: ${state.seats.filter(s => s.choice).length}/4</p>`;
       } else {
         const options = state.my_options || [];
-        $('rightBody').innerHTML = `<p class="headline">${escape(seatsLabel(me))}: wybierz 1 z 3 ras.</p>
+        $('rightBody').innerHTML = `<p class="headline">${escape(seatsLabel(me))}: ${state.faction_mode==='free'?'wybierz dowolną wolną rasę.':'wybierz 1 z 3 ras.'}</p>
           ${options.map((f) => `<button class="faction ${state.seats[me].choice === f ? 'selected' : ''}" data-faction="${escape(f)}">${escape(f)}<span class="small">${state.seats[me].choice === f ? 'Wybrana rasa' : 'Wybierz tę rasę'}</span></button>`).join('')}
-          <div class="note">Wybór możesz zmienić do momentu rozpoczęcia układania mapy.</div>`;
+          <div class="note">${state.faction_mode==='free'?'Rasy zajęte przez innych graczy znikają z listy. ':''}Wybór możesz zmienić do momentu rozpoczęcia układania mapy.</div>`;
         $('rightBody').querySelectorAll('[data-faction]').forEach((btn) => btn.onclick = () => act('faction', {faction:btn.dataset.faction}));
       }
       $('boardHint').textContent = `${state.seats.filter(s => s.choice).length}/4 graczy wybrało rasę. Po wyborach organizator uruchomi budowę galaktyki.`;
@@ -627,6 +723,10 @@
     $('welcome').hidden = true;
     $('draftUI').hidden = false;
     $('roomLabel').textContent = state.id;
+    $('currentTableName').textContent = state.table_name || ('Stół '+state.id);
+    $('currentFactionMode').textContent = modeLabel(state.faction_mode);
+    $('saveTable').hidden = false;
+    $('newTableLink').hidden = false;
     homeIndices = Array.isArray(state.home_indices) && state.home_indices.length === 4
       ? state.home_indices : [19, 24, 28, 33];
     $('invite').value = `${location.origin}/r/${state.id}`;
@@ -736,7 +836,7 @@
   $('createRoom').onclick = async () => {
     $('createRoom').disabled = true;
     try {
-      const r = await api('/api/rooms','POST');
+      const r = await libraryApi('/api/rooms','POST',{table_name:$('newTableName').value.trim(),faction_mode:$('newFactionMode').value});
       localStorage.setItem(`ti4-draft:admin:${r.room_id}`, r.admin_token);
       location.href = r.path;
     } catch (e) { showError(e.message); $('createRoom').disabled = false; }
@@ -746,11 +846,21 @@
     catch { $('invite').focus(); $('invite').select(); document.execCommand('copy'); $('copyLink').textContent = 'Skopiowano'; }
   };
   $('startMap').onclick = () => act('start');
-  $('newDraft').onclick = () => { if(confirm('Wylosować nowe rasy i heksy? Miejsca graczy zostaną zachowane.')) act('reset'); };
+  $('saveTable').onclick = saveCurrentTable;
+  $('refreshTables').onclick = () => loadTableHistory(true);
+  $('toggleTables').onclick = () => {
+    const panel=$('tableHistoryPanel');
+    panel.hidden=!panel.hidden;
+    $('toggleTables').setAttribute('aria-expanded',String(!panel.hidden));
+    if(!panel.hidden){void loadTableHistory(true);panel.scrollIntoView({behavior:'smooth',block:'start'});}
+  };
   $('download').onclick = () => {
     if (state?.stage !== 'done') return;
     const payload = {
       type:'TI4_4P_NO_HYPERLANES_MULTIPLAYER_PROTOTYPE',
+      tableName: state.table_name || ('Stół '+state.id),
+      factionMode: state.faction_mode || 'random',
+      placementHistory: state.placement_history || [],
       players: state.seats.map((s,i)=>({name:s.name,faction:s.choice,homeIndex:homeIndices[i], ...(s.choice === "Widma z Creussa" ? {boardTile:17,homeTile:51,homeOutsideGalaxy:true} : {})})),
       speaker: state.seats[state.speaker].name,
       center:'Mecatol Rex',
@@ -772,6 +882,14 @@
     setTimeout(() => URL.revokeObjectURL(a.href),1500);
   };
   $('myName').value = localStorage.getItem('ti4-draft:last-name') || '';
-  if (roomId) { refresh(true); setInterval(()=>refresh(),1900); }
-  else { $('connState').textContent = 'Nowy pokój'; }
+  if (roomId) {
+    $('tableHistoryPanel').hidden=true;
+    $('toggleTables').setAttribute('aria-expanded','false');
+    refresh(true); setInterval(()=>refresh(),1900);
+  } else {
+    $('connState').textContent = 'Nowy stół';
+    $('newTableLink').hidden=true;
+    $('toggleTables').hidden=true;
+  }
+  void loadTableHistory(true);
 })();
