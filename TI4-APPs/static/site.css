@@ -230,3 +230,17 @@
 .current-table-name{display:grid;gap:3px;min-width:140px}
 .current-table-name b{font-size:15px;overflow-wrap:anywhere}
 @media(max-width:570px){.table-nav{align-items:flex-start}.table-library{padding:13px}.table-nav>div{width:100%}.table-nav .nav-button{flex:1}.saved-table-list{grid-template-columns:1fr}}
+
+/* Official dynamic player-count layouts, fixed hyperlanes and physical setup. */
+.hex.hyperlane .shape{fill:#4b4429;stroke:#d9b955}
+.hex.hyperlane .art-outline{fill:none!important}
+.speaker-tag,.tg-tag{font-size:10px;font-weight:800;border-radius:4px;padding:3px 5px}
+.speaker-tag{color:#bceee4;background:#22524e}
+.tg-tag{color:#ffe0a2;background:#58462c;border:1px solid #9a7946}
+.setup-extra,.legacy-warning{padding:9px 12px;border-left:3px solid #e1b168;background:#322d30;margin:8px 0;color:#ffe1b3}
+.legacy-warning{margin:8px 16px}
+.setup-checklist{margin-top:16px;padding:14px 18px}
+.setup-checklist h2{padding:0 0 8px;font-size:17px}
+.setup-steps{font-size:12px;line-height:1.55;padding-left:22px;color:#c6d9e8}
+.setup-steps li{margin:7px 0}
+.setup-steps b{color:#eaf4fc}
